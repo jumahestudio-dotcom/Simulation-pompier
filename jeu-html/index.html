@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sapeurs de Touraine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="carte" aria-label="Carte de la ville"></canvas>
+
+  <header id="barre">
+    <div class="b-logo"><span class="b-sdis">SDIS fictif de Touraine</span><span class="b-cs">CS Joué-lès-Tours</span></div>
+    <div class="b-horloge"><span id="h-jour">J1</span><span id="h-heure">07:30</span></div>
+    <div class="b-grade"><span id="g-nom">Sapeur 2e classe</span><div class="xp"><div id="g-barre"></div></div><span id="g-xp">0 XP</span></div>
+    <div class="b-outils">
+      <button id="btn-vitesse" title="Vitesse du temps">×1</button>
+      <button id="btn-centrer" title="Recentrer la carte">◎</button>
+      <button id="btn-son" title="Son">Son : oui</button>
+    </div>
+  </header>
+
+  <aside id="panneau"></aside>
+  <div id="radio" aria-live="polite"></div>
+  <div id="zoom"><button id="z-plus" aria-label="Zoomer">+</button><button id="z-moins" aria-label="Dézoomer">−</button></div>
+
+  <div id="ecran" hidden></div>
+</div>
+<script src="js/outils.js"></script>
+<script src="js/donnees.js"></script>
+<script src="js/carte.js"></script>
+<script src="js/son.js"></script>
+<script src="js/scenarios.js"></script>
+<script src="js/intervention.js"></script>
+<script src="js/rendu.js"></script>
+<script src="js/jeu.js"></script>
+</body>
+</html>
