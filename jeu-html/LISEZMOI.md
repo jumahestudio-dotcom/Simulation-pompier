@@ -27,10 +27,21 @@ Rien à installer.
   Chambray, l'A10, trois hôpitaux (Trousseau, Bretonneau, Clocheville), des rues nommées et du trafic.
 - **SDIS fictif de Touraine** : vous êtes sapeur 2e classe au centre de secours de Joué-lès-Tours
   (VSAV 1 et 2, FPT, VSR, VTU). Les renforts viennent de Tours-Centre (EPA, VLCG…), de Chambray, et le SMUR de Trousseau.
-- **26 natures d'intervention** tirées au hasard selon les proportions du référentiel, l'heure et la saison :
-  malaises, chutes, ACR, détresse respiratoire, rixe, intoxication au CO, relevage, porte fermée,
-  accidents (VL contre arbre, deux-roues, piéton, incarcération avec le VSR), feux (appartement, maison,
-  véhicule, poubelles), frelons, ascenseur, inondation, fuite de gaz.
+- **37 natures d'intervention** tirées au hasard selon les proportions du référentiel, l'heure et la saison :
+  malaises, chutes, ACR, AVC, détresse respiratoire, brûlure, accouchement inopiné, noyade, malaise au stade,
+  rixe, intoxication au CO, relevage, porte fermée, clés perdues, accidents (VL contre arbre, VL sur le toit,
+  deux-roues, piéton, incarcération avec le VSR), feux (appartement, maison, cheminée, véhicule, poubelles,
+  végétation), frelons, ascenseur, inondation, fuite de gaz, détecteur de CO, arbre tombé, animal, pollution
+  aux hydrocarbures.
+- **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
+  intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
+  repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une
+  erreur…) et changent votre forme, votre fatigue, votre moral et vos relations avec l'équipe.
+- **Tenues et habillage** : tenue de service, de sport ou survêtement de nuit. À l'alerte, vous choisissez
+  ce que vous enfilez (tenue d'intervention, chaussures, gants, gilet, veste et surpantalon feu, casque F1,
+  cagoule). Chaque pièce rallonge le départ ; un oubli ou un équipement inutile est relevé au compte rendu.
+- **Choix sur intervention** : un témoin agressif, un voisin qui veut retourner dans les fumées, une famille
+  qui refuse le transport… Votre décision compte dans la note.
 - **Déroulé complet** : alerte et ticket de départ, délai de départ noté, trajet au deux-tons sur l'itinéraire
   le plus rapide, travail sur place, transmission au médecin régulateur, transport à l'hôpital, retour,
   compte rendu noté sur 20 par le chef d'agrès, expérience et promotions.

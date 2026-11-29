@@ -19,9 +19,12 @@ const PROBLEMES = {
   rachis: { decline: 0, soins: ['maintien_tete'], avantDeplacer: true, nom: 'traumatisme du rachis' },
   douleur: { decline: 0, soins: ['immobilisation'], nom: 'douleur' },
   deshydratation: { decline: 0.004, soins: [], nom: 'déshydratation' },
+  brulure: { decline: 0.01, soins: ['refroidir'], nom: 'brûlure' },
+  accouchement: { decline: 0.005, soins: ['accouchement'], nom: 'accouchement' },
+  avc: { decline: 0.012, soins: [], nom: 'AVC' },
 };
 
-const GESTES = ['compression', 'garrot', 'pls', 'rcp', 'dsa', 'o2', 'position', 'resucrage', 'maintien_tete', 'immobilisation', 'pansement', 'couverture', 'evacuer', 'relever'];
+const GESTES = ['refroidir', 'accouchement', 'compression', 'garrot', 'pls', 'rcp', 'dsa', 'o2', 'position', 'resucrage', 'maintien_tete', 'immobilisation', 'pansement', 'couverture', 'evacuer', 'relever'];
 
 const ACTIONS_SECOURS = {
   securite: { label: 'Sécuriser les lieux et se protéger (gants)', cat: 'Sécurité', duree: 15 },
@@ -47,6 +50,8 @@ const ACTIONS_SECOURS = {
   immobilisation: { label: 'Immobiliser (attelle, matelas immobilisateur)', cat: 'Gestes', duree: 120 },
   pansement: { label: 'Pansement simple', cat: 'Gestes', duree: 30 },
   couverture: { label: 'Couverture de survie', cat: 'Gestes', duree: 10 },
+  refroidir: { label: 'Refroidir la brûlure à l’eau tempérée', cat: 'Gestes', duree: 90 },
+  accouchement: { label: 'Lot accouchement : aider à la naissance, sécher et couvrir le bébé', cat: 'Gestes', duree: 180 },
   relever: { label: 'Relever la personne (technique à deux)', cat: 'Gestes', duree: 40 },
   desincarceration: { label: 'Désincarcération avec le VSR (découpe)', cat: 'Désincarcération', duree: 300 },
   transmission: { label: 'Passer le bilan au chef pour le médecin régulateur', cat: 'Transmission', duree: 60 },
@@ -63,6 +68,9 @@ class Intervention {
     this.t = 0; this.fait = new Set(); this.parQui = {}; this.encours = null; this.remarques = []; this.conseils = 0;
     this.termine = false; this.sortie = null; this.dejaDit = new Set();
     this.chef = mission.equipage.find((c) => c.cle === 'ca');
+    this.facteurDuree = (id) => (monde.facteurDuree ? monde.facteurDuree(id, this) : 1);
+    const ch = monde.choixPour ? monde.choixPour(mission.sc) : null;
+    this.choix = ch ? { def: ch, a: entre(50, 170), ouvert: false, fait: false } : null;
     this.cod = mission.equipage.find((c) => c.cle === 'cod');
   }
   dire(qui, texte, type) { this.monde.dire(qui, texte, type || 'chef'); }
@@ -72,7 +80,7 @@ class Intervention {
   remarqueUneFois(cle, points, texte) { if (this.dejaDit.has('r:' + cle)) return; this.dejaDit.add('r:' + cle); this.remarque(points, texte); }
   occupe() { return !!this.encours; }
   lancer(id) {
-    if (this.encours || this.termine) return false;
+    if (this.encours || this.termine || (this.choix && this.choix.ouvert)) return false;
     const a = this.definition(id);
     if (!a) return false;
     const refus = this.refus(id);
@@ -86,6 +94,8 @@ class Intervention {
   }
   maj(dt) {
     if (this.termine) return;
+    if (this.choix && this.choix.ouvert) return;
+    if (this.choix && !this.choix.fait && this.t >= this.choix.a && !this.encours) { this.choix.ouvert = true; SON.alerte && SON.clic(); return; }
     this.t += dt;
     if (this.encours) {
       this.encours.t += dt;
@@ -105,6 +115,14 @@ class Intervention {
     this.fait.add(id); this.parQui[id] = collegue;
     if (texte) this.dire(this.nomCol(collegue), texte, 'chef');
     this.effet(id, 'collegue');
+  }
+  repondreChoix(k) {
+    const c = this.choix; if (!c || !c.ouvert) return;
+    const o = c.def.options[k];
+    c.ouvert = false; c.fait = true;
+    if (o.p) this.remarque(o.p, o.mal || o.t); else if (o.bien) this.remarque(0, o.bien);
+    this.dire(o.p < 0 ? this.nomCol(this.chef) : 'Vous', o.rep, o.p < 0 ? 'alerte' : 'bien');
+    if (this.monde.relation) this.monde.relation(o.p < 0 ? -2 : 2);
   }
   demanderConseil() {
     this.conseils++;
@@ -148,7 +166,8 @@ class InterventionSecours extends Intervention {
     if (this.porteFermee || this.fait.has('ouverture')) l.push('frapper', 'ouverture');
     if (this.co) l.push('evacuer');
     l.push('bilan_urgence', 'questionner', 'bilan_comp');
-    l.push('compression', 'garrot', 'pls', 'rcp', 'dsa', 'o2', 'position', 'resucrage', 'maintien_tete', 'immobilisation', 'pansement', 'couverture');
+    l.push('compression', 'garrot', 'pls', 'rcp', 'dsa', 'o2', 'position', 'resucrage', 'maintien_tete', 'immobilisation', 'pansement', 'couverture', 'refroidir');
+    if (this.v.problemes.includes('accouchement') || this.fait.has('accouchement')) l.push('accouchement');
     if (this.m.sc.relevage) l.push('relever');
     if (this.m.sc.incarceree) l.push('desincarceration');
     l.push('transmission');
@@ -262,6 +281,8 @@ class InterventionSecours extends Intervention {
       case 'garrot': if (this.v.problemes.includes('hemorragie')) this.dire('Vous', 'Garrot serré, heure notée sur le front : ' + this.monde.heure() + '.', 'bien'); break;
       case 'pls': if (this.aBesoin('pls')) this.dire('Vous', 'Voies aériennes libres, la respiration est moins bruyante.', 'bien'); break;
       case 'resucrage': if (this.aBesoin('resucrage')) { v.conscience = 'Consciente, de plus en plus claire'; this.dire(v.prenom, 'Ça va mieux… Qu’est-ce que vous faites chez moi ?', 'victime'); } break;
+      case 'refroidir': if (this.aBesoin('refroidir')) this.dire(v.prenom, 'Ça soulage… merci.', 'victime'); break;
+      case 'accouchement': this.dire('Vous', 'Le bébé est né ! Il crie bien, séché et au chaud contre sa mère. Heure de naissance : ' + this.monde.heure() + '.', 'bien'); SON.ok(); break;
       case 'relever': this.dire(v.prenom, 'Merci beaucoup, vous êtes gentils.', 'victime'); break;
       case 'dsa': this.choc(); break;
       case 'transmission': this.transmettre(); break;
@@ -293,6 +314,10 @@ class InterventionSecours extends Intervention {
   transmettre() {
     const r = this.s.regulation;
     this.decision = r.decision;
+    if (this.m.sc.transmissionRapide) {
+      if (this.t > this.m.sc.transmissionRapide) this.remarque(-8, 'Bilan transmis trop tard : pour un AVC, chaque minute compte');
+      else this.remarque(0, 'Alerte AVC transmise rapidement');
+    }
     this.dire('Médecin régulateur', r.texte, 'radio');
     const manque = (r.exige || []).filter((x) => !this.fait.has(x) && x !== 'desincarceration');
     if (manque.length) {

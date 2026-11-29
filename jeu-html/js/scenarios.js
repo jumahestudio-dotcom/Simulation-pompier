@@ -474,6 +474,241 @@ const SCENARIOS = [
       };
     },
   },
+  // ================= NOUVELLES MISSIONS =================
+  {
+    id: 'avc', cat: 'sav', poids: 5, moteur: 'sap', lieu: 'domicile', secteur: 'joue', depart: { VSAV: 1 }, joueur: 'VSAV', transmissionRapide: 360,
+    creer() {
+      const v = personne(choix(['H', 'F']), entier(62, 84));
+      return {
+        motif: 'Malaise à domicile', variante: 'suspicion d’AVC',
+        rens: `${homFem(v, 'Homme', 'Femme')} ${v.age} ans, n’arrive plus à parler correctement depuis 20 minutes, bouche de travers.`,
+        arrivee: `${v.appel} est ${homFem(v, 'assis', 'assise')} à table, le bras droit pend le long du corps. La moitié du visage ne bouge plus.`,
+        temoin: { nom: 'Le conjoint', phrase: '« Ça a commencé d’un coup pendant le café, à 14 h 10 précises, j’ai regardé l’horloge. »' },
+        victime: {
+          ...v, problemes: ['avc'],
+          conscience: 'Consciente, parole confuse, ne trouve pas ses mots', ventilation: 'Normale', circulation: 'Pouls régulier', hemorragie: 'Aucune',
+          constantes: { fc: 84, ta: '18/10', spo2: 96, fr: 16, glyc: '1,25', temp: '36,8' },
+          circonstances: 'Paralysie du bras droit et bouche déviée, début brutal il y a 20 minutes, heure précise connue.', antecedents: 'Hypertension, fibrillation auriculaire',
+        },
+        regulation: { decision: 'transport', hopital: 'bretonneau', exige: [], texte: 'Alerte thrombolyse : transport immédiat vers l’unité neuro-vasculaire de Bretonneau, je préviens l’équipe. Chaque minute compte.' },
+      };
+    },
+  },
+  {
+    id: 'brulure', cat: 'sav', poids: 3, moteur: 'sap', lieu: 'domicile', secteur: 'joue', depart: { VSAV: 1 }, joueur: 'VSAV',
+    creer() {
+      const v = personne(choix(['H', 'F']), entier(25, 60));
+      return {
+        motif: 'Brûlure', variante: 'huile bouillante en cuisine',
+        rens: `${homFem(v, 'Homme', 'Femme')} ${v.age} ans brûlé${v.sexe === 'F' ? 'e' : ''} à l’avant-bras par une friteuse.`,
+        arrivee: `${v.appel} tient son bras contre sa poitrine en grimaçant. La peau de l’avant-bras est rouge vif avec des cloques.`,
+        temoin: { nom: v.prenom, phrase: '« La poêle a glissé… ça brûle, ça brûle ! »' },
+        victime: {
+          ...v, problemes: ['brulure'],
+          conscience: 'Consciente, douloureuse', ventilation: 'Normale', circulation: 'Pouls rapide', hemorragie: 'Aucune',
+          constantes: { fc: 110, ta: '14/8', spo2: 99, fr: 20, glyc: '1,00', temp: '36,9' },
+          circonstances: 'Brûlure par huile chaude il y a 5 minutes, avant-bras gauche, cloques sur la largeur d’une main.', antecedents: 'Aucun',
+        },
+        regulation: { decision: 'transport', hopital: 'trousseau', exige: ['refroidir'], texte: 'Brûlure du deuxième degré étendue : poursuivez le refroidissement, transport vers Trousseau.' },
+      };
+    },
+  },
+  {
+    id: 'accouchement', cat: 'sav', poids: 1.5, moteur: 'sap', lieu: 'appartement', secteur: 'joue', depart: { VSAV: 1 }, joueur: 'VSAV', smurRegul: true,
+    creer() {
+      const v = personne('F', entier(22, 38));
+      return {
+        motif: 'Accouchement inopiné', variante: 'à domicile',
+        rens: `Femme de ${v.age} ans enceinte à terme, contractions toutes les deux minutes, la poche des eaux est rompue.`,
+        arrivee: `${v.appel} est allongée sur le canapé, entre deux contractions. Son compagnon fait les cent pas, la valise de maternité à la main.`,
+        temoin: { nom: 'Le compagnon', phrase: '« C’est le deuxième, le premier était allé très vite ! On n’a pas eu le temps de partir ! »' },
+        victime: {
+          ...v, problemes: ['accouchement'],
+          conscience: 'Consciente, gère ses contractions', ventilation: 'Rapide pendant les contractions', circulation: 'Pouls normal', hemorragie: 'Perte de liquide clair',
+          constantes: { fc: 98, ta: '12/7', spo2: 99, fr: 22, glyc: '1,00', temp: '37,2' },
+          circonstances: 'Deuxième grossesse, terme dépassé de 2 jours, envie de pousser.', antecedents: 'Premier accouchement rapide',
+        },
+        regulation: { decision: 'smur', hopital: 'bretonneau', exige: ['accouchement'], texte: 'Naissance imminente : préparez le lot accouchement, je vous envoie le SMUR pédiatrique. Pensez à garder le bébé au chaud.' },
+      };
+    },
+  },
+  {
+    id: 'noyade', cat: 'sav', poids: 1, ete: 6, moteur: 'sap', lieu: 'voie', secteur: 'tout', depart: { VSAV: 1, FPT: 1 }, joueur: 'VSAV', smur: true,
+    creer() {
+      const v = personne('H', entier(14, 30));
+      return {
+        motif: 'Noyade', variante: 'dans le Cher',
+        rens: `Jeune homme sorti de l’eau par des promeneurs au bord du Cher, inconscient. SMUR engagé.`,
+        arrivee: `Le jeune homme est allongé sur la berge, trempé, les lèvres bleues. Un promeneur lui tape sur les joues.`,
+        temoin: { nom: 'Un promeneur', phrase: '« Il a voulu traverser à la nage, il a coulé d’un coup. On l’a sorti au bout d’une minute. »' },
+        victime: {
+          ...v, problemes: ['inconscient', 'hypothermie', 'detresse_resp'],
+          conscience: 'Inconscient, réagit à la douleur', ventilation: 'Respire, encombré, 8/min', circulation: 'Pouls lent', hemorragie: 'Aucune',
+          constantes: { fc: 52, ta: '10/6', spo2: 84, fr: 8, glyc: '0,95', temp: '34,6' },
+          circonstances: 'Immersion d’environ une minute, eau à 16 °C.', antecedents: 'Inconnus',
+        },
+        regulation: { decision: 'smur', hopital: 'trousseau', exige: ['pls', 'o2', 'couverture'], texte: 'Le SMUR est en route : oxygène, PLS, réchauffez-le. Transport médicalisé vers Trousseau.' },
+      };
+    },
+  },
+  {
+    id: 'malaise_stade', cat: 'sav', poids: 3, jour: true, moteur: 'sap', lieu: 'voie', secteur: 'joue', depart: { VSAV: 1 }, joueur: 'VSAV',
+    creer() {
+      const v = personne(choix(['H', 'F']), entier(16, 45));
+      return {
+        motif: 'Accident de sport', variante: 'blessure au genou au stade',
+        rens: `Footballeur blessé au genou pendant un match, ne peut plus marcher.`,
+        arrivee: `${homFem(v, 'Le joueur', 'La joueuse')} est ${homFem(v, 'assis', 'assise')} au bord du terrain, la jambe tendue, entouré${v.sexe === 'F' ? 'e' : ''} de coéquipiers.`,
+        temoin: { nom: 'L’entraîneur', phrase: '« Il a pris un tacle, le genou a tourné, on a entendu craquer. »' },
+        victime: {
+          ...v, problemes: ['douleur', 'fracture'],
+          conscience: 'Consciente', ventilation: 'Normale', circulation: 'Pouls normal', hemorragie: 'Aucune',
+          constantes: { fc: 90, ta: '13/7', spo2: 99, fr: 18, glyc: '1,10', temp: '37,0' },
+          circonstances: 'Torsion du genou lors d’un contact, craquement, gonflement rapide.', antecedents: 'Entorse du même genou l’an dernier',
+        },
+        regulation: { decision: 'transport', hopital: 'trousseau', exige: ['immobilisation'], texte: 'Traumatisme du genou : attelle et transport vers Trousseau.' },
+      };
+    },
+  },
+  {
+    id: 'vl_toit', cat: 'avp', poids: 3, nuit: 1.3, moteur: 'sap', mode: 'avp', lieu: 'route', secteur: 'tout', depart: { FPT: 1, VSAV: 1 }, joueur: 'FPT',
+    creer() {
+      const v = personne(choix(['H', 'F']), entier(18, 30));
+      return {
+        motif: 'Accident de circulation : VL seul', variante: 'voiture sur le toit',
+        rens: `Voiture retournée sur le toit dans un virage, le conducteur est sorti seul.`,
+        arrivee: `Une voiture est sur le toit, les roues tournent encore. ${homFem(v, 'Un jeune homme', 'Une jeune femme')} est ${homFem(v, 'assis', 'assise')} sur le bas-côté, du sang sur le front.`,
+        temoin: { nom: 'Une passante', phrase: '« Il roulait trop vite, il a fait trois tonneaux ! Il est sorti par la fenêtre. »' },
+        victime: {
+          ...v, problemes: ['rachis', 'plaie_simple'],
+          conscience: 'Conscient, ne se souvient pas de l’accident', ventilation: 'Normale', circulation: 'Pouls rapide', hemorragie: 'Plaie du front qui saigne peu',
+          constantes: { fc: 104, ta: '13/8', spo2: 98, fr: 18, glyc: '1,10', temp: '36,5' },
+          circonstances: 'Tonneaux, sorti seul du véhicule, amnésie de l’accident.', antecedents: 'Aucun',
+        },
+        regulation: { decision: 'transport', hopital: 'trousseau', exige: ['maintien_tete'], texte: 'Cinétique violente avec amnésie : immobilisation complète et transport vers Trousseau, même s’il marche.' },
+      };
+    },
+  },
+  {
+    id: 'feu_cheminee', cat: 'feu', poids: 3, hiver: 3, moteur: 'feu', lieu: 'maison', secteur: 'joue', depart: { FPT: 1 }, joueur: 'FPT',
+    creer() {
+      return {
+        motif: 'Feu de cheminée', variante: 'conduit en feu',
+        rens: `Feu de cheminée, flammes sortant du conduit sur le toit, propriétaires dans la maison.`,
+        arrivee: `Des flammes et des étincelles jaillissent du haut de la cheminée. Le conduit ronfle. Les propriétaires sont dans le salon.`,
+        temoin: { nom: 'La propriétaire', phrase: '« On n’a pas fait ramoner cette année… on a mis des cartons dans le poêle. »' },
+        feu: { pieces: ['Conduit', 'Combles'], depart: [70, 0], victimes: [], immeuble: false, gaz: false },
+      };
+    },
+  },
+  {
+    id: 'feu_vegetation', cat: 'feu', poids: 4, ete: 4, moteur: 'feu', lieu: 'maison', secteur: 'joue', depart: { FPT: 1 }, joueur: 'FPT',
+    creer() {
+      return {
+        motif: 'Feu d’espaces naturels', variante: 'haie et herbes sèches',
+        rens: `Feu de haie qui se propage vers un abri de jardin, vent faible.`,
+        arrivee: `Une haie de thuyas flambe d’un coup, l’herbe sèche brûle vers un abri de jardin en bois.`,
+        temoin: { nom: 'Le voisin', phrase: '« Je brûlais des feuilles… c’est parti tout seul dans la haie. »' },
+        feu: { pieces: ['Herbes', 'Haie', 'Abri de jardin'], depart: [60, 30, 0], victimes: [], poubelle: true },
+      };
+    },
+  },
+  {
+    id: 'arbre_tombe', cat: 'od', poids: 3, hiver: 2, moteur: 'simple', lieu: 'route', secteur: 'tout', depart: { VTU: 1 }, joueur: 'VTU',
+    creer() {
+      return {
+        motif: 'Arbre tombé', variante: 'en travers de la chaussée après un coup de vent',
+        rens: `Arbre en travers de la route, pas de blessé, la circulation est bloquée.`,
+        arrivee: `Un gros peuplier barre toute la largeur de la rue. Des branches touchent un câble électrique.`,
+        temoin: { nom: 'Un automobiliste', phrase: '« Il est tombé juste devant moi, j’ai pilé ! »' },
+        etapes: [
+          { id: 'baliser', label: 'Baliser et fermer la rue', cat: 'Sécurité', duree: 60, essentiel: true },
+          { id: 'cable', label: 'Signaler le câble au CTA (Enedis) et s’en éloigner', cat: 'Sécurité', duree: 30, essentiel: true },
+          { id: 'epi', label: 'Mettre l’équipement de tronçonnage (pantalon, visière)', cat: 'Sécurité', duree: 60, essentiel: true },
+          { id: 'tronconner', label: 'Tronçonner l’arbre en tronçons', cat: 'Action', duree: 240, essentiel: true, req: ['epi', 'cable'], refus: 'Équipe-toi, et on ne touche à rien tant que le câble n’est pas réglé.' },
+          { id: 'degager', label: 'Dégager les tronçons sur le bas-côté', cat: 'Action', duree: 120, essentiel: true, req: ['tronconner'], refus: 'Il faut d’abord couper.' },
+          { id: 'balayer', label: 'Balayer la chaussée', cat: 'Fin', duree: 60 },
+          { id: 'tirer', label: 'Tirer l’arbre avec une corde tout de suite', cat: 'Action', duree: 30, piege: 'Le câble électrique est pris dans les branches : danger d’électrocution !' },
+        ],
+      };
+    },
+  },
+  {
+    id: 'animal', cat: 'od', poids: 3, moteur: 'simple', lieu: 'maison', secteur: 'joue', depart: { VTU: 1 }, joueur: 'VTU',
+    creer() {
+      return {
+        motif: 'Animal en difficulté', variante: 'chien coincé dans une grille',
+        rens: `Chien coincé la tête dans une grille de clôture, il hurle depuis une heure.`,
+        arrivee: `Un gros labrador a la tête passée entre deux barreaux de portail et panique. Sa maîtresse pleure.`,
+        temoin: { nom: 'La maîtresse', phrase: '« Il a voulu attraper un chat… il va s’étrangler ! »' },
+        etapes: [
+          { id: 'calmer', label: 'Calmer le chien (parler doucement, sa maîtresse à côté)', cat: 'Animal', duree: 60, essentiel: true },
+          { id: 'museler', label: 'Lui mettre une muselière de fortune', cat: 'Sécurité', duree: 30, essentiel: true },
+          { id: 'ecarter', label: 'Écarter les barreaux avec l’écarteur', cat: 'Action', duree: 120, essentiel: true, req: ['calmer', 'museler'], refus: 'Il va nous mordre, il faut d’abord le calmer et le museler.' },
+          { id: 'verifier', label: 'Vérifier le cou du chien et conseiller un vétérinaire', cat: 'Fin', duree: 30, essentiel: true, req: ['ecarter'], refus: 'Il est toujours coincé.' },
+          { id: 'tirer', label: 'Tirer le chien en arrière d’un coup', cat: 'Action', duree: 10, piege: 'Le chien hurle de douleur et vous mord la main !' },
+        ],
+      };
+    },
+  },
+  {
+    id: 'huile', cat: 'od', poids: 3, moteur: 'simple', lieu: 'route', secteur: 'tout', depart: { VTU: 1 }, joueur: 'VTU',
+    creer() {
+      return {
+        motif: 'Nettoyage de chaussée', variante: 'fuite de gazole sur 200 m',
+        rens: `Large trace de gazole sur la chaussée, deux scooters ont déjà glissé. Pas de blessé grave.`,
+        arrivee: `Une traînée irisée s’étend sur toute la voie, ça sent le gazole. Un scooter est couché sur le trottoir.`,
+        temoin: { nom: 'Le motard', phrase: '« J’ai glissé comme sur du verglas ! C’est un camion qui a perdu ça. »' },
+        etapes: [
+          { id: 'baliser', label: 'Baliser et ralentir la circulation', cat: 'Sécurité', duree: 60, essentiel: true },
+          { id: 'egouts', label: 'Protéger les bouches d’égout', cat: 'Environnement', duree: 40, essentiel: true },
+          { id: 'absorbant', label: 'Répandre l’absorbant sur toute la trace', cat: 'Action', duree: 180, essentiel: true, req: ['baliser'], refus: 'Pas sur une route ouverte à la circulation !' },
+          { id: 'balayer', label: 'Balayer et ensacher l’absorbant', cat: 'Action', duree: 120, essentiel: true, req: ['absorbant'], refus: 'L’absorbant n’a pas encore été mis.' },
+          { id: 'mairie', label: 'Demander à la mairie un panneau « chaussée glissante »', cat: 'Fin', duree: 20 },
+          { id: 'eau', label: 'Diluer le gazole à grande eau', cat: 'Action', duree: 60, piege: 'Le gazole part à l’égout et dans le Cher : pollution !' },
+        ],
+      };
+    },
+  },
+  {
+    id: 'cles', cat: 'aide', poids: 3, moteur: 'simple', lieu: 'appartement', secteur: 'joue', depart: { VTU: 1 }, joueur: 'VTU',
+    creer() {
+      return {
+        motif: 'Personne en difficulté', variante: 'enfant enfermé, plaques de cuisson allumées',
+        rens: `Une mère est enfermée dehors, son bébé de 8 mois est seul dans l’appartement, une casserole sur le feu.`,
+        arrivee: `Une jeune mère frappe à sa propre porte en pleurant. On entend le bébé pleurer derrière, et ça sent le brûlé.`,
+        temoin: { nom: 'La mère', phrase: '« J’ai juste descendu la poubelle, la porte a claqué… le lait est sur le feu ! »' },
+        etapes: [
+          { id: 'rassurer', label: 'Rassurer la mère et vérifier l’état de la porte', cat: 'Reconnaissance', duree: 20, essentiel: true },
+          { id: 'voisins', label: 'Chercher un accès par le balcon d’un voisin', cat: 'Reconnaissance', duree: 60 },
+          { id: 'ouvrir', label: 'Ouvrir la porte (ouverture fine, sans casse)', cat: 'Action', duree: 120, essentiel: true, req: ['rassurer'], refus: 'Vérifie d’abord la porte.' },
+          { id: 'feu', label: 'Couper la plaque et sortir la casserole', cat: 'Sécurité', duree: 20, essentiel: true, req: ['ouvrir'], refus: 'On n’est pas encore entrés.' },
+          { id: 'bebe', label: 'Vérifier que le bébé va bien et le rendre à sa mère', cat: 'Victimes', duree: 40, essentiel: true, req: ['ouvrir'], refus: 'On n’est pas encore entrés.' },
+          { id: 'aerer', label: 'Aérer l’appartement', cat: 'Fin', duree: 30, req: ['feu'], refus: 'Coupe d’abord la plaque.' },
+          { id: 'defoncer', label: 'Enfoncer la porte d’un coup d’épaule', cat: 'Action', duree: 20, piege: 'La porte blindée ne bouge pas et vous vous faites mal à l’épaule. On perd du temps.' },
+        ],
+      };
+    },
+  },
+  {
+    id: 'detecteur_co', cat: 'tech', poids: 3, hiver: 2, moteur: 'simple', lieu: 'appartement', secteur: 'tout', depart: { FPT: 1 }, joueur: 'FPT',
+    creer() {
+      return {
+        motif: 'Détecteur de CO déclenché', variante: 'levée de doute',
+        rens: `Le détecteur de monoxyde de carbone sonne dans un appartement, les occupants vont bien.`,
+        arrivee: `Une famille attend sur le palier, le détecteur bipe à l’intérieur. Il y a une chaudière à gaz dans la salle de bains.`,
+        temoin: { nom: 'Le père', phrase: '« Il bipe depuis un quart d’heure, on est sortis tout de suite. »' },
+        etapes: [
+          { id: 'mesure', label: 'Entrer avec le détecteur CO de l’équipe', cat: 'Reconnaissance', duree: 40, essentiel: true, info: 'Mesure : 85 ppm près de la chaudière.' },
+          { id: 'aerer', label: 'Ouvrir grand les fenêtres', cat: 'Action', duree: 30, essentiel: true },
+          { id: 'chaudiere', label: 'Arrêter la chaudière et la condamner', cat: 'Action', duree: 40, essentiel: true, req: ['mesure'], refus: 'Mesure d’abord, on ne sait pas d’où ça vient.' },
+          { id: 'bilan', label: 'Faire examiner la famille par le VSAV (maux de tête ?)', cat: 'Victimes', duree: 60, essentiel: true },
+          { id: 'conseils', label: 'Conseils : faire réviser la chaudière avant de la rallumer', cat: 'Fin', duree: 30, essentiel: true },
+          { id: 'piles', label: 'Retirer les piles du détecteur pour qu’il se taise', cat: 'Action', duree: 10, piege: 'Le chef est furieux : c’est le détecteur qui leur a sauvé la vie !' },
+        ],
+      };
+    },
+  },
 ];
 
 // Tirage d'un scénario selon l'heure et la saison (modulateurs du référentiel)

@@ -2,7 +2,7 @@
 // La boucle du jeu : la garde, les alertes, les trajets des engins, le travail sur place et la carrière.
 
 const CLE_SAUVEGARDE = 'sapeurs-de-touraine-v1';
-const ECHELLE = { titre: 30, garde: 30, alerte: 10, habillage: 10, transit: 3, surplace: 10, transport: 3, hopital: 10, retour: 6, bilan: 10 };
+const ECHELLE = { titre: 30, garde: 120, alerte: 10, habillage: 10, transit: 3, surplace: 10, transport: 3, hopital: 10, retour: 6, bilan: 10 };
 const XP_CATEGORIE = { sav: 1, aide: 0.8, avp: 1.3, feu: 1.5, od: 0.8, tech: 1.2 };
 const COUL_VOITURES = ['#d9d9d6', '#2b2e33', '#7c8189', '#1d3b6b', '#8c1c1c', '#e8e6df', '#3c5a3a', '#b8b9bb', '#56606b', '#a44a1f', '#f1f1ee'];
 
@@ -18,6 +18,8 @@ const canvas = $('#carte');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 
+const V = () => J.carriere.vie || (J.carriere.vie = nouvelleVie());
+function sauver() { ecrireSauvegarde(CLE_SAUVEGARDE, J.carriere); }
 function saison() { const m = new Date().getMonth() + 1; return m === 12 || m <= 2 ? 'hiver' : m >= 6 && m <= 8 ? 'ete' : 'automne'; }
 function gradeActuel(xp) { let g = 0; GRADES.forEach((gr, i) => { if (xp >= gr.xp) g = i; }); return g; }
 
@@ -145,6 +147,20 @@ function bougerTrafic(dt) {
 // ===================== Le "monde" vu par l'intervention =====================
 const MONDE = {
   dire,
+  choixPour: (sc) => choixPourMission(sc),
+  relation(d) { const v = V(); v.relation = borne(v.relation + d, 0, 100); },
+  facteurDuree(id, inter) {
+    const v = V(), m = J.mission;
+    let f = 1;
+    if (v.fatigue > 70) f *= 1.2; else if (v.fatigue > 50) f *= 1.08;
+    if (v.forme > 80) f *= 0.92;
+    const comp = { sav: 'sav', aide: 'sav', avp: 'avp', feu: 'feu', od: 'od', tech: 'feu' }[m.sc.cat];
+    f *= 1 - 0.06 * (v.competences[comp] || 0);
+    if (id === 'o2' && m.panneO2) { f *= 2.2; dire(inter.nomCol(inter.chef), 'La bouteille d’oxygène est presque vide ! Va chercher la grosse dans la cellule. Le VSAV n’avait pas été vérifié…', 'alerte'); inter.remarqueUneFois('o2', -4, 'Bouteille d’oxygène presque vide : VSAV pas vérifié en début de garde'); m.panneO2 = false; }
+    if (id === 'ari' && m.panneARI) { f *= 2; dire(inter.nomCol(inter.chef), 'Ta bouteille d’ARI n’est qu’à 180 bars ! Change-la vite. Le FPT n’avait pas été contrôlé…', 'alerte'); inter.remarqueUneFois('ari', -4, 'Bouteille d’ARI pas pleine : FPT pas contrôlé en début de garde'); m.panneARI = false; }
+    if (id === 'dsa' && m.panneDSA) { f *= 1.8; dire('DSA', 'Batterie faible… Analyse lente…', 'alerte'); inter.remarqueUneFois('dsa', -5, 'DSA à la batterie faible, signalée mais ignorée'); m.panneDSA = false; }
+    return f;
+  },
   heure: () => heureTexte(J.minutes),
   surPlace(type) { return J.mission.engins.some((e) => (e.type === type || (e.type === 'FPTSR' && (type === 'FPT' || type === 'VSR'))) && e.statut === 'sur les lieux'); },
   nomEquipier(type, cle) {
@@ -211,6 +227,13 @@ function nouvelleMission() {
   }
   const equipage = EQUIPAGES[moi.label] || EQUIPAGES.FPT;
   J.mission = { sc, donnees, lieu, engins, moi, equipage, debut: J.minutes, alerteReel: J.tReel };
+  const v = V();
+  J.mission.panneO2 = sc.joueur === 'VSAV' && !v.verifie.VSAV && hasard() < 0.35;
+  J.mission.panneDSA = sc.joueur === 'VSAV' && !!v.devoye.VSAV;
+  J.mission.panneARI = (sc.joueur === 'FPT') && (!!v.devoye.FPT || (!v.verifie.FPT && hasard() < 0.35));
+  J.mission.equipement = new Set(EQUIPEMENTS.filter((e) => e.porte && e.porte(v.tenue)).map((e) => e.id));
+  if (v.activite) { dire('Vous', `Activité interrompue par l’alerte : ${ACTIVITES.find((a) => a.id === v.activite.id).nom.toLowerCase()}.`, 'chef'); v.activite = null; }
+  v.evenement = null;
   for (const e of engins) e.statut = 'alerte';
   J.phase = 'alerte';
   SON.alerte();
@@ -224,7 +247,19 @@ function partir() {
   const m = J.mission;
   const delai = J.tReel - m.alerteReel;
   m.delaiReel = delai;
-  J.phase = 'habillage'; J.minuteur = 3.2;
+  const v = V();
+  const portes = new Set(EQUIPEMENTS.filter((e) => e.porte && e.porte(v.tenue)).map((e) => e.id));
+  let tHab = 0;
+  for (const e of EQUIPEMENTS) if (m.equipement.has(e.id) && !portes.has(e.id)) tHab += e.duree;
+  m.delaiJeu = Math.round(delai * 6 + tHab);
+  const b = BESOINS_TENUE[m.sc.cat];
+  m.remarquesTenue = [];
+  for (const id of b.requis) if (!m.equipement.has(id)) m.remarquesTenue.push({ p: -3, t: OUBLIS_TENUE[id] });
+  const inutiles = b.inutile.filter((id) => m.equipement.has(id));
+  if (inutiles.length) m.remarquesTenue.push({ p: -1, t: 'Équipement inutile pour cette mission (' + inutiles.map((id) => EQUIPEMENTS.find((e) => e.id === id).nom.toLowerCase()).join(', ') + ')' });
+  if (!m.remarquesTenue.length) m.remarquesTenue.push({ p: 0, t: 'Tenue adaptée à la mission' });
+  v.tenue = 'service';
+  J.phase = 'habillage'; J.minuteur = 1.2 + tHab / 60; m.dureeHab = J.minuteur;
   dire(m.equipage[0].grade + ' ' + m.equipage[0].nom, choix(['Allez, on y va !', 'On s’habille, on monte !', 'C’est parti, ceinture tout le monde.']), 'chef');
 }
 
@@ -282,10 +317,11 @@ function debutSurPlace() {
   J.inter = creerIntervention(m, MONDE);
   m.arriveeMinutes = J.minutes;
   // Délai de départ
-  const d = m.delaiReel;
-  if (d <= 8) J.inter.remarque(0, `Départ rapide (${d.toFixed(0)} s après l’alerte)`);
-  else if (d <= 20) J.inter.remarque(-2, `Départ un peu lent (${d.toFixed(0)} s après l’alerte)`);
-  else J.inter.remarque(-6, `Départ trop lent (${d.toFixed(0)} s après l’alerte)`);
+  const d = m.delaiJeu, dt = `${Math.floor(d / 60)} min ${String(d % 60).padStart(2, '0')}`;
+  if (d <= 120) J.inter.remarque(0, `Départ rapide (${dt} après l’alerte)`);
+  else if (d <= 200) J.inter.remarque(-2, `Départ un peu lent (${dt} après l’alerte)`);
+  else J.inter.remarque(-6, `Départ trop lent (${dt} après l’alerte)`);
+  for (const r of m.remarquesTenue) J.inter.remarque(r.p, r.t);
   // Personnages
   J.persos = J.persos.filter((p) => p.engin && m.engins.includes(p.engin));
   const dir = L.vertical ? { x: 0, y: 1 } : { x: 1, y: 0 };
@@ -368,6 +404,70 @@ function rentrerDirectement() {
   afficherBilan();
 }
 
+// ===================== Vie de caserne =====================
+function commencerActivite(id) {
+  const v = V(), a = ACTIVITES.find((x) => x.id === id);
+  if (!a || v.activite || v.evenement || !activiteDisponible(a, J.minutes)) return;
+  if (a.tenue && v.tenue !== a.tenue) { v.tenue = a.tenue; dire('Vous', `Vous passez en ${TENUES[a.tenue].nom.toLowerCase()}.`, 'chef'); }
+  if (!a.tenue && v.tenue !== 'service' && id !== 'cafe') { v.tenue = 'service'; dire('Vous', 'Vous remettez votre tenue de service.', 'chef'); }
+  v.activite = { id, reste: a.duree, duree: a.duree };
+}
+function changerTenue(t) {
+  const v = V(); if (v.activite || v.tenue === t) return;
+  v.tenue = t; J.minutes += 3;
+  dire('Vous', `Vous enfilez votre ${TENUES[t].nom.toLowerCase()}.`, 'chef');
+}
+function finirActivite() {
+  const v = V(), a = ACTIVITES.find((x) => x.id === v.activite.id);
+  v.activite = null;
+  a.effet(v);
+  v.fatigue = borne(v.fatigue + a.fatigue, 0, 100);
+  if (a.xp) { J.carriere.xp += a.xp; majBarre(); }
+  const THEMES = { sav: 'secourisme et bilans', avp: 'désincarcération sur une épave', feu: 'établissements et attaque sous ARI', od: 'tronçonnage et épuisement' };
+  const txt = a.fin || `Manœuvre « ${THEMES[v.derniereManoeuvre]} » : compétence améliorée.`;
+  dire('Adc Garnier, chef de garde', txt + (a.xp ? ` (+${a.xp} XP)` : ''), 'bien');
+  sauver();
+  if (hasard() < 0.45) lancerEvenement();
+}
+function lancerEvenement() {
+  const v = V(), c = J.carriere;
+  const derniere = c.historique[0];
+  const liste = EVENEMENTS.filter((e) => !v.vus.includes(e.id)
+    && (e.id !== 'critique' || (derniere && derniere.note < 13))
+    && (e.id !== 'dsa' || !v.verifie.VSAV) && (e.id !== 'ari' || !v.verifie.FPT));
+  if (!liste.length) { v.vus = []; return; }
+  const e = choix(liste);
+  v.vus.push(e.id); if (v.vus.length > 5) v.vus.shift();
+  v.evenement = e.id;
+  SON.clic();
+}
+function repondreEvenement(k) {
+  const v = V(), e = EVENEMENTS.find((x) => x.id === v.evenement);
+  if (!e) return;
+  const o = e.options[k], f = o.effet;
+  v.evenement = null;
+  if (f.relation) v.relation = borne(v.relation + f.relation, 0, 100);
+  if (f.moral) v.moral = borne(v.moral + f.moral, 0, 100);
+  if (f.fatigue) v.fatigue = borne(v.fatigue + f.fatigue, 0, 100);
+  if (f.minutes) J.minutes += f.minutes;
+  if (f.xp) { J.carriere.xp += f.xp; majBarre(); }
+  if (f.verifie) { v.verifie[f.verifie] = true; delete v.devoye[f.verifie]; }
+  if (f.devoye) v.devoye[f.devoye] = true;
+  dire('Vous', o.rep + (f.xp ? ` (+${f.xp} XP)` : ''), f.relation < 0 ? 'alerte' : 'bien');
+  sauver();
+}
+function majVie(dtMin, dtReel) {
+  const v = V();
+  v.fatigue = borne(v.fatigue + dtMin * 0.012, 0, 100);
+  if (v.activite) { v.activite.reste -= dtMin; if (v.activite.reste <= 0) finirActivite(); }
+  else if (!v.evenement && hasard() < dtReel * 0.012) lancerEvenement();
+}
+function jaugeHTML(nom, val, inverse) {
+  const bon = inverse ? 100 - val : val;
+  const c = bon > 60 ? 'var(--vert)' : bon > 35 ? 'var(--jaune)' : 'var(--rouge)';
+  return `<div class="ligne"><span style="min-width:92px">${nom}</span><div class="jauge"><div style="width:${Math.round(val)}%;background:${c}"></div></div></div>`;
+}
+
 // ===================== Compte rendu et carrière =====================
 function afficherBilan() {
   const m = J.mission;
@@ -378,6 +478,12 @@ function afficherBilan() {
   const c = J.carriere;
   const avant = gradeActuel(c.xp);
   const gain = Math.round(10 + r.note * 10 * (XP_CATEGORIE[m.sc.cat] || 1));
+  const v = V();
+  v.fatigue = borne(v.fatigue + entier(8, 15), 0, 100);
+  v.moral = borne(v.moral + (r.note >= 14 ? 5 : r.note < 10 ? -6 : 0), 0, 100);
+  v.relation = borne(v.relation + (r.note >= 15 ? 3 : r.note < 10 ? -3 : 0), 0, 100);
+  if (m.sc.joueur === 'VSAV') v.verifie.VSAV = false;
+  if (m.sc.joueur === 'FPT') v.verifie.FPT = false;
   c.xp += gain; c.interventions++;
   c.historique.unshift({ quand: `J${J.jour} ${heureTexte(m.debut)}`, motif: m.donnees.motif, lieu: m.lieu.commune, note: r.note });
   c.historique = c.historique.slice(0, 12);
@@ -400,7 +506,7 @@ function afficherBilan() {
       <div><h3 style="margin:0 0 8px;font:600 12px var(--f-texte);letter-spacing:.12em;text-transform:uppercase;color:var(--encre2)">Le chef d’agrès a noté</h3><ul class="remarques">${lignes || '<li class="plus">Rien à signaler.</li>'}</ul></div>
       <button class="btn-principal" id="b-reprendre">Retour à la garde</button>
     </div>`);
-  $('#b-reprendre').onclick = () => { fermerEcran(); J.mission = null; J.inter = null; J.phase = 'garde'; J.prochaineAlerte = entre(18, 40); viserCaserne(); J.dernierPanneau = ''; majBarre(); };
+  $('#b-reprendre').onclick = () => { fermerEcran(); J.mission = null; J.inter = null; J.phase = 'garde'; J.prochaineAlerte = entre(35, 75); viserCaserne(); J.dernierPanneau = ''; majBarre(); };
   majBarre();
 }
 
@@ -427,7 +533,7 @@ function ecranTitre() {
       J.carriere = { nom, xp: 0, interventions: 0, historique: [] };
       ecrireSauvegarde(CLE_SAUVEGARDE, J.carriere);
     }
-    fermerEcran(); J.phase = 'garde'; J.prochaineAlerte = 6; majBarre(); J.dernierPanneau = '';
+    fermerEcran(); J.phase = 'garde'; J.prochaineAlerte = 25; majBarre(); J.dernierPanneau = '';
     dire('Adc Garnier, chef de garde', `Bienvenue ${J.carriere.nom}. Tu es équipier VSAV et BAL au FPT aujourd’hui. Reste près de la remise.`, 'chef');
   };
   const raz = $('#b-raz');
@@ -463,20 +569,36 @@ function panneauHTML() {
   switch (J.phase) {
     case 'titre': return '<h2>Sapeurs de Touraine</h2>';
     case 'garde': {
-      const g = gradeActuel(c.xp);
+      const g = gradeActuel(c.xp), v = V();
       const joue = J.engins.filter((e) => e.caserne.id === 'joue');
       const hist = c.historique.slice(0, 5).map((h) => ligne(`${echapper(h.quand)} · ${echapper(h.motif)}`, String(h.note).replace('.', ',') + '/20')).join('');
-      return `<div><span class="sous">Centre de secours de Joué-lès-Tours</span><h2>Garde en cours</h2></div>
-        <div class="bloc"><h3>Votre poste</h3>${ligne('Grade', GRADES[g].nom)}${ligne('Emplois', GRADES[g].role)}${GRADES[g + 1] ? ligne('Grade suivant', `${GRADES[g + 1].nom} à ${GRADES[g + 1].xp} XP`) : ''}</div>
-        <div class="bloc"><h3>Engins du centre</h3>${enginsHTML(joue)}</div>
+      const ev = v.evenement && EVENEMENTS.find((e) => e.id === v.evenement);
+      const act = v.activite && ACTIVITES.find((a) => a.id === v.activite.id);
+      const comp = (n) => '●'.repeat(v.competences[n] || 0) + '○'.repeat(3 - (v.competences[n] || 0));
+      return `<div><span class="sous">Centre de secours de Joué-lès-Tours · ${echapper(GRADES[g].nom)}</span><h2>Vie de caserne</h2></div>
+        ${ev ? `<div class="bloc" style="border-color:var(--jaune)"><h3>Un choix à faire</h3><p style="margin:0 0 10px">${echapper(ev.question)}</p><div class="groupe-actions">${ev.options.map((o, k) => `<button class="btn" data-action="ev:${k}">${echapper(o.t)}</button>`).join('')}</div></div>` : ''}
+        ${act ? `<div class="bloc"><h3>En cours</h3>${echapper(act.nom)}<div class="progression"><div id="prog-act"></div></div></div>` : ''}
+        <div class="bloc"><h3>Votre état</h3>${jaugeHTML('Forme', v.forme)}${jaugeHTML('Fatigue', v.fatigue, true)}${jaugeHTML('Moral', v.moral)}${jaugeHTML('Avec l’équipe', v.relation)}
+          ${ligne('Compétences', `Secours ${comp('sav')} · Route ${comp('avp')} · Feu ${comp('feu')} · Divers ${comp('od')}`)}</div>
+        <div class="bloc"><h3>Votre tenue : ${echapper(TENUES[v.tenue].nom)}</h3><div class="deux">${Object.keys(TENUES).filter((t) => t !== v.tenue).map((t) => `<button class="btn" data-action="tenue:${t}" ${v.activite ? 'disabled' : ''}>Mettre la ${echapper(TENUES[t].nom.toLowerCase())}</button>`).join('')}</div>
+          <p class="sous" style="margin:8px 0 0">À l’alerte, il faudra enfiler ce qui manque : plus vous êtes loin de la tenue d’intervention, plus le départ est long.</p></div>
+        <div><h3 class="cat-actions" style="margin:0 0 6px">Activités</h3><div class="groupe-actions">${ACTIVITES.map((a) => {
+          const dispo = activiteDisponible(a, J.minutes);
+          const fait = (a.id === 'inventaire_vsav' && v.verifie.VSAV) || (a.id === 'inventaire_fpt' && v.verifie.FPT);
+          const hrs = a.heures ? ' · ' + a.heures.map(([d, f]) => `${heureTexte(d * 60)}-${heureTexte(f * 60 % 1440)}`).join(', ') : '';
+          return `<button class="btn ${fait ? 'fait' : ''}" data-action="cas:${a.id}" ${v.activite || ev || !dispo || fait ? 'disabled' : ''}>${echapper(a.nom)}<small>${echapper(a.desc)} · ${a.duree} min${hrs}</small></button>`;
+        }).join('')}</div></div>
         <button class="btn-principal" data-action="alerte">Attendre l’alerte (accélérer)</button>
-        <p class="sous">L’alerte peut tomber à tout moment : secours à personne, accident, feu, opération diverse. Les appels suivent les proportions du référentiel, la nuit et la saison les font varier.</p>
+        <div class="bloc"><h3>Engins du centre</h3>${enginsHTML(joue)}</div>
         <div class="bloc"><h3>Dernières interventions</h3>${hist || '<span class="sous">Aucune pour l’instant.</span>'}</div>`;
     }
     case 'alerte':
       return `<div><span class="sous" style="color:#ff6a6e">ALERTE · bip du centre</span><h2>Départ !</h2></div>
         ${ticketHTML(m)}
-        <button class="btn-principal" data-action="partir">Partir (Espace)</button>
+        <div class="bloc"><h3>Habillage · vous portez : ${echapper(TENUES[V().tenue].nom.toLowerCase())}</h3>
+          <div class="groupe-actions">${EQUIPEMENTS.map((e) => { const porte = e.porte && e.porte(V().tenue); const pris = m.equipement.has(e.id);
+            return `<button class="btn ${pris ? 'fait' : ''}" data-action="eq:${e.id}" ${porte ? 'disabled' : ''} style="${pris ? 'opacity:1;border-style:solid;border-color:var(--vert)' : ''}">${echapper(e.nom)}<small>${porte ? 'déjà sur vous' : '+' + e.duree + ' s'}</small></button>`; }).join('')}</div></div>
+        <button class="btn-principal" data-action="partir">Monter dans l’engin (Espace)</button>
         <p class="sous">Chaque seconde compte : le délai entre l’alerte et le départ est noté. Temps écoulé : <b id="chrono">0 s</b></p>`;
     case 'habillage':
       return `<div><span class="sous">Habillage</span><h2>On s’équipe, on monte</h2></div>${ticketHTML(m)}<div class="progression"><div id="prog"></div></div>`;
@@ -498,6 +620,9 @@ function panneauSurPlace() {
   const m = J.mission, i = J.inter;
   let h = `<div><span class="sous">${echapper(nomEngin(m.moi))} · ${echapper(m.lieu.adresse)}</span><h2>${echapper(m.donnees.motif)}</h2></div>
     <div class="bloc"><h3>À votre arrivée</h3><p style="margin:0">${echapper(m.donnees.arrivee)}</p></div>`;
+  if (i.choix && i.choix.ouvert) {
+    h = `<div class="bloc" style="border-color:var(--jaune)"><h3>Que faites-vous ?</h3><p style="margin:0 0 10px">${echapper(i.choix.def.question)}</p><div class="groupe-actions">${i.choix.def.options.map((o, k) => `<button class="btn" data-action="ch:${k}">${echapper(o.t)}</button>`).join('')}</div></div>` + h;
+  }
   if (i instanceof InterventionSecours) {
     const v = i.v, vu = i.vu;
     const t = i.tendance();
@@ -542,9 +667,10 @@ function majPanneau() {
   if (html !== J.dernierPanneau) { $('#panneau').innerHTML = html; J.dernierPanneau = html; }
   const prog = $('#prog');
   if (prog) {
-    if (J.phase === 'habillage') prog.style.width = (100 * (1 - J.minuteur / 3.2)) + '%';
+    if (J.phase === 'habillage') prog.style.width = (100 * (1 - J.minuteur / J.mission.dureeHab)) + '%';
     else if (J.inter && J.inter.encours) prog.style.width = (100 * J.inter.encours.t / J.inter.encours.duree) + '%';
   }
+  const pa = $('#prog-act'); if (pa && J.carriere && V().activite) { const ac = V().activite; pa.style.width = (100 * (1 - ac.reste / ac.duree)) + '%'; }
   const ch = $('#chrono'); if (ch && J.mission) ch.textContent = Math.floor(J.tReel - J.mission.alerteReel) + ' s';
   if (J.inter instanceof InterventionFeu) {
     J.inter.pieces.forEach((p, k) => { const d = $('#feu-' + k); if (d) { d.style.width = p.feu + '%'; d.style.background = p.feu > 60 ? '#d42a2f' : p.feu > 25 ? '#f08a2c' : '#f0c23a'; } });
@@ -565,6 +691,11 @@ $('#panneau').addEventListener('click', (ev) => {
   SON.debloquer();
   if (a === 'alerte') { J.prochaineAlerte = Math.min(J.prochaineAlerte, 1.5); J.minutes += entier(10, 50); }
   else if (a === 'partir') partir();
+  else if (a.startsWith('cas:')) commencerActivite(a.slice(4));
+  else if (a.startsWith('tenue:')) changerTenue(a.slice(6));
+  else if (a.startsWith('ev:')) repondreEvenement(+a.slice(3));
+  else if (a.startsWith('ch:') && J.inter) J.inter.repondreChoix(+a.slice(3));
+  else if (a.startsWith('eq:') && J.mission) { const id = a.slice(3); if (J.mission.equipement.has(id)) J.mission.equipement.delete(id); else J.mission.equipement.add(id); }
   else if (a === 'rentrer') rentrerDirectement();
   else if (a === 'conseil' && J.inter) J.inter.demanderConseil();
   else if (a.startsWith('act:') && J.inter) { J.inter.lancer(a.slice(4)); }
@@ -669,7 +800,11 @@ function boucle(maintenant) {
   if (J.phase !== 'titre' && J.phase !== 'bilan') J.minutes += dt / 60;
   if (J.minutes >= 1440) { J.minutes -= 1440; J.jour++; }
 
-  if (J.phase === 'garde') { J.prochaineAlerte -= dtReel; if (J.prochaineAlerte <= 0) nouvelleMission(); }
+  if (J.phase === 'garde') {
+    majVie(dt / 60, dtReel);
+    if (!V().evenement) J.prochaineAlerte -= dtReel;
+    if (J.prochaineAlerte <= 0) nouvelleMission();
+  }
   if (J.phase === 'habillage') { J.minuteur -= dtReel; if (J.minuteur <= 0) demarrerTransit(); }
   if (J.phase === 'hopital') { J.minuteur -= dtReel; if (J.minuteur <= 0) commencerRetour(); }
   if (J.phase === 'surplace' && J.inter) { J.inter.maj(dt); if (J.inter.termine) finSurPlace(); }
