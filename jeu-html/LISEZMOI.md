@@ -33,6 +33,10 @@ Rien à installer.
   deux-roues, piéton, incarcération avec le VSR), feux (appartement, maison, cheminée, véhicule, poubelles,
   végétation), frelons, ascenseur, inondation, fuite de gaz, détecteur de CO, arbre tombé, animal, pollution
   aux hydrocarbures.
+- **Une ville qui vit** : feux tricolores aux carrefours des avenues, voitures qui s'arrêtent au rouge, se suivent
+  et se rangent quand un engin arrive au deux-tons, piétons sur les trottoirs, et les autres centres
+  (Tours-Centre, Chambray, SMUR) qui partent eux aussi en intervention : leurs engins ne sont alors plus
+  disponibles pour vos renforts.
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

@@ -201,6 +201,28 @@ const RENDU = (() => {
     ctx.restore();
   }
 
+  function pieton(ctx, p) {
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(p.x + 0.2, p.y + 0.3, 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.coul; ctx.beginPath(); ctx.arc(p.x, p.y, 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a2a20'; ctx.beginPath(); ctx.arc(p.x, p.y, 0.42, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const COUL_FEU = { vert: '#3ddc6a', orange: '#ffb020', rouge: '#ff3b3b' };
+  function feuxTricolores(ctx, J, dedans) {
+    for (const [id] of J.feux) {
+      const n = CARTE.noeuds[id];
+      if (!dedans(n)) continue;
+      for (const { n: m, e } of n.v) {
+        const L = Math.hypot(m.x - n.x, m.y - n.y) || 1, ux = (m.x - n.x) / L, uy = (m.y - n.y) / L;
+        const W = CARTE.LARGEUR[e.type] / 2;
+        // sens d'arrivée : de m vers n ; la droite du conducteur est (-dy, dx) avec d = -u
+        const x = n.x + ux * (W + 1.6) + uy * (W + 0.8), y = n.y + uy * (W + 1.6) - ux * (W + 0.8);
+        ctx.fillStyle = '#1c1f24'; ctx.beginPath(); ctx.arc(x, y, 0.95, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = COUL_FEU[VILLE.couleur(J, n, m.x === n.x)]; ctx.beginPath(); ctx.arc(x, y, 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
   function gyroHalo(ctx, e, temps) {
     if (!e.gyro) return;
     const on = (Math.sin(temps * 14 + e.id) + 1) / 2;
@@ -311,5 +333,5 @@ const RENDU = (() => {
     return a;
   }
 
-  return { dessinerDecor, voiture, engin, gyroHalo, perso, feu, fumees, marqueur, textes, nuit, etiquette };
+  return { pieton, feuxTricolores, dessinerDecor, voiture, engin, gyroHalo, perso, feu, fumees, marqueur, textes, nuit, etiquette };
 })();

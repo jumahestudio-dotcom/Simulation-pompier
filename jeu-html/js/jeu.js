@@ -123,24 +123,10 @@ function preparerEngin(e) {
 // ===================== Trafic =====================
 function creerTrafic() {
   const routes = CARTE.routes;
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 200; i++) {
     const e = choix(routes);
     const sens = hasard() < 0.5;
     J.trafic.push({ de: sens ? e.a : e.b, vers: sens ? e.b : e.a, e, t: hasard(), v: entre(8, 12) * (e.type === 'autoroute' ? 2 : 1), coul: choix(COUL_VOITURES), x: 0, y: 0, angle: 0 });
-  }
-}
-function bougerTrafic(dt) {
-  for (const c of J.trafic) {
-    c.t += (c.v * dt) / c.e.len;
-    if (c.t >= 1) {
-      const suivants = c.vers.v.filter((l) => l.n !== c.de);
-      const l = suivants.length ? choix(suivants) : c.vers.v[0];
-      c.de = c.vers; c.vers = l.n; c.e = l.e; c.t = 0; c.v = entre(8, 12) * (l.e.type === 'autoroute' ? 2 : 1);
-    }
-    const dx = c.vers.x - c.de.x, dy = c.vers.y - c.de.y, L = Math.hypot(dx, dy) || 1;
-    const dec = CARTE.LARGEUR[c.e.type] > 10 ? 3.2 : 2;
-    c.angle = Math.atan2(dy, dx);
-    c.x = c.de.x + dx * c.t - (dy / L) * dec; c.y = c.de.y + dy * c.t + (dx / L) * dec;
   }
 }
 
@@ -374,7 +360,7 @@ function finSurPlace() {
 function rentrer(e) {
   e.statut = 'retour'; e.gyro = false;
   J.persos = J.persos.filter((p) => p.engin !== e);
-  const depuis = e.ou && e.ou.bloc ? e.ou : (J.mission ? J.mission.lieu : ancreCaserne(e.caserne));
+  const depuis = e.ou || (J.mission ? J.mission.lieu : ancreCaserne(e.caserne));
   const home = e.caserne.hopital ? ancreHopital('trousseau') : ancreCaserne(e.caserne);
   envoyer(e, depuis, home, false, (x) => {
     x.statut = 'disponible'; x.gyro = false;
@@ -815,7 +801,9 @@ function boucle(maintenant) {
     if (e.attente > 0) { e.attente -= dtEngins; if (e.attente <= 0 && e.go) { const g = e.go; e.go = null; g(); } continue; }
     bougerEngin(e, dtEngins);
   }
-  bougerTrafic(dtReel * Math.min(echelle, 4));
+  VILLE.bougerTrafic(J, dtReel * Math.min(echelle, 4));
+  VILLE.bougerPietons(J, dtReel * Math.min(echelle, 3));
+  if (J.phase !== 'titre' && J.phase !== 'bilan') VILLE.activiteAutresCentres(J, dtReel * (J.phase === 'garde' ? 1 : Math.min(J.multi || 1, 2)), dire, nomEngin);
   majPersos(dt);
   majFumees(dt, dtReel);
 
@@ -881,7 +869,9 @@ function dessiner(cv) {
   // Trafic, engins, halos
   const vue = { x0: cam.x - cv.x / z - 20, x1: cam.x + (W - cv.x) / z + 20, y0: cam.y - cv.y / z - 20, y1: cam.y + (H - cv.y) / z + 20 };
   const dedans = (o) => o.x > vue.x0 && o.x < vue.x1 && o.y > vue.y0 && o.y < vue.y1;
+  if (z > 1.3) for (const p of J.pietons) if (dedans(p)) RENDU.pieton(ctx, p);
   if (z > 0.35) for (const c of J.trafic) if (dedans(c)) RENDU.voiture(ctx, c, z);
+  if (z > 0.8) RENDU.feuxTricolores(ctx, J, dedans);
   for (const e of J.engins) if (dedans(e)) RENDU.engin(ctx, e, z, t);
   for (const p of J.persos) if (dedans(p)) RENDU.perso(ctx, p, z);
   RENDU.fumees(ctx, J.particules);
@@ -915,6 +905,8 @@ function dessiner(cv) {
 redimensionner();
 creerEngins();
 creerTrafic();
+VILLE.creerFeux(J);
+VILLE.creerPietons(J);
 J.cam.x = 760; J.cam.y = 1580; J.cam.z = 0.4;
 viserCaserne();
 majBarre();
