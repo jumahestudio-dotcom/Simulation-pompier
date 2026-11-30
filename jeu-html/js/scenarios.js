@@ -602,7 +602,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'feu_vegetation', cat: 'feu', poids: 4, ete: 4, moteur: 'feu', lieu: 'maison', secteur: 'joue', depart: { FPT: 1 }, joueur: 'FPT',
+    id: 'feu_vegetation', cat: 'feu', poids: 4, ete: 4, moteur: 'feu', lieu: 'maison', secteur: 'joue', depart: { FPT: 1, CCF: 1 }, joueur: 'FPT',
     creer() {
       return {
         motif: 'Feu d’espaces naturels', variante: 'haie et herbes sèches',

@@ -24,14 +24,15 @@ const TYPES_ENGINS = {
   VTU: { nom: 'Véhicule tous usages', long: 5.8, larg: 2.2, coul: '#c8161d', toit: '#e8e4dc', vitesse: 1 },
   EPA: { nom: 'Échelle pivotante automatique', long: 10.2, larg: 2.55, coul: '#c8161d', toit: '#9aa0a8', vitesse: 0.85 },
   VLCG: { nom: 'Véhicule léger chef de groupe', long: 4.7, larg: 1.9, coul: '#c8161d', toit: '#c8161d', vitesse: 1.15 },
+  CCF: { nom: 'Camion-citerne feux de forêt', long: 7.4, larg: 2.5, coul: '#c8161d', toit: '#8f1015', vitesse: 0.85 },
   SMUR: { nom: 'Unité mobile hospitalière (SMUR)', long: 5.6, larg: 2.1, coul: '#f4f4f2', toit: '#f4f4f2', vitesse: 1.1 },
 };
 
 // Les casernes : bloc de la carte où elles se trouvent (coin haut gauche) et parc d'engins
 const CASERNES = [
   { id: 'joue', nom: 'Joué-lès-Tours', bloc: [700, 1520], parc: { VSAV: 2, FPT: 1, VSR: 1, VTU: 1 } },
-  { id: 'tours', nom: 'Tours-Centre', bloc: [1400, 620], parc: { VSAV: 2, FPT: 2, EPA: 1, VSR: 1, VTU: 1, VLCG: 1 } },
-  { id: 'chambray', nom: 'Chambray-lès-Tours', bloc: [2300, 1520], parc: { VSAV: 1, FPTSR: 1 } },
+  { id: 'tours', nom: 'Tours-Centre', bloc: [1400, 620], parc: { VSAV: 3, FPT: 2, EPA: 1, VSR: 1, VTU: 1, VLCG: 1 } },
+  { id: 'chambray', nom: 'Chambray-lès-Tours', bloc: [2300, 1520], parc: { VSAV: 1, FPTSR: 1, CCF: 1 } },
   { id: 'trousseau', nom: 'SMUR Trousseau', bloc: [2000, 1620], parc: { SMUR: 2 }, hopital: true },
 ];
 

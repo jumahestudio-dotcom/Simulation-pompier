@@ -130,7 +130,7 @@ class Intervention {
     this.dire(this.nomCol(this.chef), c, 'chef');
   }
   resultat() {
-    if (this.conseils) this.remarque(-2 * this.conseils, `Conseils demandés au chef (${this.conseils})`);
+    if (this.conseils) this.remarque(-(this.coutConseil || 2) * this.conseils, `Conseils demandés ${this.coutConseil ? 'au chef de garde' : 'au chef'} (${this.conseils})`);
     const total = this.remarques.reduce((s, r) => s + r.p, 100);
     const note = Math.round(borne(total, 0, 100) / 5 * 2) / 2;
     return { note, remarques: this.remarques };

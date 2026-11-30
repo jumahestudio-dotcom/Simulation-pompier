@@ -305,7 +305,7 @@ const CARTE = (() => {
   }
 
   // ---------- Recherche d'itinéraire (Dijkstra) ----------
-  function itineraire(depart, arrivee) {
+  function itineraire(depart, arrivee, penal) {
     const dist = new Float64Array(noeuds.length).fill(Infinity);
     const prec = new Array(noeuds.length);
     const fait = new Uint8Array(noeuds.length);
@@ -319,7 +319,7 @@ const CARTE = (() => {
       fait[n.id] = 1;
       if (n === arrivee) break;
       for (const { n: m, e } of n.v) {
-        const nd = d + e.len / VITESSE[e.type];
+        const nd = d + e.len / VITESSE[e.type] * (penal ? penal(n, m, e) : 1);
         if (nd < dist[m.id]) { dist[m.id] = nd; prec[m.id] = { n, e }; tas.push([nd, m]); }
       }
     }

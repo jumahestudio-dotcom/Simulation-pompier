@@ -37,6 +37,10 @@ Rien à installer.
   et se rangent quand un engin arrive au deux-tons, piétons sur les trottoirs, et les autres centres
   (Tours-Centre, Chambray, SMUR) qui partent eux aussi en intervention : leurs engins ne sont alors plus
   disponibles pour vos renforts.
+- **Postes de garde** : équipier VSAV ou FPT, conducteur, chef d'agrès (en doublure tant que le grade n'est pas
+  atteint). Le poste oriente les missions reçues. Conducteur : choix de l'itinéraire (bouchons signalés par
+  le CODIS) et carrefours à feux rouges. Chef d'agrès : message d'ambiance au CODIS, sous l'œil du chef de garde.
+  Nouveaux engins : VSAV 3 à Tours-Centre, camion-citerne feux de forêt (CCF) à Chambray.
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

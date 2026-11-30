@@ -70,11 +70,11 @@ function ancrage(o) {
   }
   return { avant: [o.parking], n: [o.noeud, o.autreNoeud], p: o.parking };
 }
-function trajet(dep, arr) {
+function trajet(dep, arr, penal) {
   const A = ancrage(dep), B = ancrage(arr);
   let mieux = null;
   for (const a of A.n) for (const b of B.n) {
-    const it = CARTE.itineraire(a, b);
+    const it = CARTE.itineraire(a, b, penal);
     if (!it) continue;
     const pts = [...A.avant.map((p) => ({ x: p.x, y: p.y, type: 'rue', lent: true })), ...it, ...B.avant.slice().reverse().map((p) => ({ x: p.x, y: p.y, type: 'rue', lent: true }))];
     const L = longueur(pts);
@@ -98,7 +98,7 @@ function bougerEngin(e, dt) {
   while (reste > 0 && e.pts) {
     const b = e.pts[e.i + 1];
     if (!b) { const cb = e.quandArrive; e.pts = null; if (cb) cb(e); break; }
-    const v = (b.lent ? 0.45 : CARTE.VITESSE[b.type] || 1);
+    const v = (b.lent ? 0.45 : CARTE.VITESSE[b.type] || 1) * (e.bouchon && e.i >= e.bouchon.de && e.i < e.bouchon.a ? 0.3 : 1);
     const d = Math.hypot(b.x - e.bx(), b.y - e.by());
     const pas = reste * v;
     if (pas >= d) { e.px = b.x; e.py = b.y; e.i++; reste -= d / v; }
@@ -194,7 +194,9 @@ function choisirEngin(type, lieu, deja) {
 
 // ===================== Déroulé d'une mission =====================
 function nouvelleMission() {
-  const sc = (J.forcer && SCENARIOS.find((x) => x.id === J.forcer)) || tirerScenario(J.minutes % 1440, saison());
+  const poste = posteDe(V());
+  let sc = J.forcer && SCENARIOS.find((x) => x.id === J.forcer);
+  if (!sc) { sc = tirerScenario(J.minutes % 1440, saison()); for (let k = 0; k < 10 && !missionCompatible(sc, poste) && hasard() < 0.85; k++) sc = tirerScenario(J.minutes % 1440, saison()); }
   const donnees = sc.creer();
   const lieu = CARTE.lieu(sc.lieu, sc.secteur);
   const engins = [];
@@ -211,8 +213,9 @@ function nouvelleMission() {
       if (e) engins.push(e);
     }
   }
-  const equipage = EQUIPAGES[moi.label] || EQUIPAGES.FPT;
-  J.mission = { sc, donnees, lieu, engins, moi, equipage, debut: J.minutes, alerteReel: J.tReel };
+  const equipage = equipagePour(EQUIPAGES[moi.label] || EQUIPAGES.FPT, poste);
+  J.mission = { sc, donnees, lieu, engins, moi, equipage, poste, debut: J.minutes, alerteReel: J.tReel };
+  if (poste.fonction === 'conducteur') preparerItineraires(J.mission, ancreCaserne(moi.caserne), lieu);
   const v = V();
   J.mission.panneO2 = sc.joueur === 'VSAV' && !v.verifie.VSAV && hasard() < 0.35;
   J.mission.panneDSA = sc.joueur === 'VSAV' && !!v.devoye.VSAV;
@@ -260,6 +263,11 @@ function partirSurIntervention(e, retardJeu) {
     const sens = k % 2 ? 1 : -1, ecart = k ? (12 + Math.floor((k - 1) / 2) * 11) * sens + (sens > 0 ? 6 : 0) : 0;
     const place = { ...L, parking: { x: L.parking.x + dx * ecart, y: L.parking.y + dy * ecart } };
     envoyer(e, depuis, place, true, arriveeSurLieux);
+    if (e === m.moi && m.itineraires) {
+      const it = m.itineraires[m.choixIti];
+      e.pts = it.pts.slice(); e.pts[0] = { x: e.x, y: e.y, type: 'rue', lent: true }; e.i = 0;
+      e.bouchon = it.bouchon ? { de: Math.floor(e.pts.length * 0.3), a: Math.floor(e.pts.length * 0.7) } : null;
+    }
   };
   if (retardJeu > 0) { e.attente = retardJeu; e.go = go; } else go();
 }
@@ -285,8 +293,8 @@ function demarrerTransit() {
 function arriveeSurLieux(e) {
   const m = J.mission;
   if (!m || !m.engins.includes(e)) return;
-  e.statut = 'sur les lieux'; e.gyro = true;
-  const crew = { VSAV: 2, FPT: 3, FPTSR: 3, VSR: 2, VTU: 1, EPA: 1, VLCG: 1, SMUR: 2 }[e.type] || 1;
+  e.statut = 'sur les lieux'; e.gyro = true; e.bouchon = null;
+  const crew = { VSAV: 2, FPT: 3, FPTSR: 3, VSR: 2, VTU: 1, EPA: 1, VLCG: 1, SMUR: 2, CCF: 3 }[e.type] || 1;
   if (e === m.moi) {
     SON.arreterSirene();
     dire(nomEngin(e), `CODIS, ${nomEngin(e)}, sur les lieux.`, 'radio');
@@ -308,6 +316,8 @@ function debutSurPlace() {
   else if (d <= 200) J.inter.remarque(-2, `Départ un peu lent (${dt} après l’alerte)`);
   else J.inter.remarque(-6, `Départ trop lent (${dt} après l’alerte)`);
   for (const r of m.remarquesTenue) J.inter.remarque(r.p, r.t);
+  if (m.poste.fonction === 'conducteur') { noterItineraire(m, J.inter); for (const r of m.notesConduite || []) J.inter.remarque(r.p, r.t); }
+  if (m.poste.fonction === 'chef') { J.inter.coutConseil = 3; ouvrirAmbiance(m); }
   // Personnages
   J.persos = J.persos.filter((p) => p.engin && m.engins.includes(p.engin));
   const dir = L.vertical ? { x: 0, y: 1 } : { x: 1, y: 0 };
@@ -463,7 +473,7 @@ function afficherBilan() {
   const r = m.resultat;
   const c = J.carriere;
   const avant = gradeActuel(c.xp);
-  const gain = Math.round(10 + r.note * 10 * (XP_CATEGORIE[m.sc.cat] || 1));
+  const gain = Math.round((10 + r.note * 10 * (XP_CATEGORIE[m.sc.cat] || 1)) * bonusXP(m.poste, c.xp));
   const v = V();
   v.fatigue = borne(v.fatigue + entier(8, 15), 0, 100);
   v.moral = borne(v.moral + (r.note >= 14 ? 5 : r.note < 10 ? -6 : 0), 0, 100);
@@ -477,12 +487,12 @@ function afficherBilan() {
   const apres = gradeActuel(c.xp);
   const mention = r.note >= 17 ? 'Excellent travail' : r.note >= 14 ? 'Bon travail' : r.note >= 10 ? 'Correct, mais à revoir' : 'Insuffisant';
   const lignes = r.remarques.map((x) => `<li class="${x.p < 0 ? 'moins' : 'plus'}">${echapper(x.t)}${x.p < 0 ? ` <span class="sous">(${x.p})</span>` : ''}</li>`).join('');
-  const promo = apres > avant ? `<div class="bloc"><h3>Promotion</h3><b style="font:700 24px var(--f-titre)">Vous êtes nommé${''} ${GRADES[apres].nom} !</b><p class="sous">Nouveaux emplois : ${GRADES[apres].role}. (Ces emplois seront jouables dans une prochaine étape.)</p></div>` : '';
+  const promo = apres > avant ? `<div class="bloc"><h3>Promotion</h3><b style="font:700 24px var(--f-titre)">Vous êtes nommé${''} ${GRADES[apres].nom} !</b><p class="sous">Nouveaux emplois : ${GRADES[apres].role}. Choisissez votre nouveau poste dans « Votre poste » à la caserne.</p></div>` : '';
   const duree = (m.finMinutes - m.arriveeMinutes);
   ecran(`
     <div class="carton">
       <div class="bandes"></div>
-      <div><span class="sous">Compte rendu de sortie de secours · ${echapper(nomEngin(m.moi))}</span><h1 style="font-size:40px">${echapper(m.donnees.motif)}</h1>
+      <div><span class="sous">Compte rendu de sortie de secours · ${echapper(nomEngin(m.moi))} · ${echapper(FONCTIONS[m.poste.fonction])}${enDoublure(m.poste, c.xp) ? ' en doublure' : ''}</span><h1 style="font-size:40px">${echapper(m.donnees.motif)}</h1>
       <span class="sous">${echapper(m.lieu.adresse)}, ${echapper(m.lieu.commune)} · ${Math.max(1, Math.round(duree))} min sur place</span></div>
       <div class="deux">
         <div><div class="note">${String(r.note).replace('.', ',')}<small> / 20</small></div><b>${mention}</b></div>
@@ -568,6 +578,7 @@ function panneauHTML() {
           ${ligne('Compétences', `Secours ${comp('sav')} · Route ${comp('avp')} · Feu ${comp('feu')} · Divers ${comp('od')}`)}</div>
         <div class="bloc"><h3>Votre tenue : ${echapper(TENUES[v.tenue].nom)}</h3><div class="deux">${Object.keys(TENUES).filter((t) => t !== v.tenue).map((t) => `<button class="btn" data-action="tenue:${t}" ${v.activite ? 'disabled' : ''}>Mettre la ${echapper(TENUES[t].nom.toLowerCase())}</button>`).join('')}</div>
           <p class="sous" style="margin:8px 0 0">À l’alerte, il faudra enfiler ce qui manque : plus vous êtes loin de la tenue d’intervention, plus le départ est long.</p></div>
+        ${posteHTML(v, c.xp)}
         <div><h3 class="cat-actions" style="margin:0 0 6px">Activités</h3><div class="groupe-actions">${ACTIVITES.map((a) => {
           const dispo = activiteDisponible(a, J.minutes);
           const fait = (a.id === 'inventaire_vsav' && v.verifie.VSAV) || (a.id === 'inventaire_fpt' && v.verifie.FPT);
@@ -584,17 +595,18 @@ function panneauHTML() {
         <div class="bloc"><h3>Habillage · vous portez : ${echapper(TENUES[V().tenue].nom.toLowerCase())}</h3>
           <div class="groupe-actions">${EQUIPEMENTS.map((e) => { const porte = e.porte && e.porte(V().tenue); const pris = m.equipement.has(e.id);
             return `<button class="btn ${pris ? 'fait' : ''}" data-action="eq:${e.id}" ${porte ? 'disabled' : ''} style="${pris ? 'opacity:1;border-style:solid;border-color:var(--vert)' : ''}">${echapper(e.nom)}<small>${porte ? 'déjà sur vous' : '+' + e.duree + ' s'}</small></button>`; }).join('')}</div></div>
+        ${itinerairesHTML(m)}
         <button class="btn-principal" data-action="partir">Monter dans l’engin (Espace)</button>
         <p class="sous">Chaque seconde compte : le délai entre l’alerte et le départ est noté. Temps écoulé : <b id="chrono">0 s</b></p>`;
     case 'habillage':
       return `<div><span class="sous">Habillage</span><h2>On s’équipe, on monte</h2></div>${ticketHTML(m)}<div class="progression"><div id="prog"></div></div>`;
     case 'transit': case 'transport': case 'retour': case 'hopital': {
       const titres = { transit: 'En route', transport: 'Transport vers l’hôpital', retour: 'Retour au centre', hopital: 'À l’hôpital' };
-      return `<div><span class="sous">${echapper(nomEngin(m.moi))} · ${J.phase === 'transit' ? 'deux-tons' : J.phase === 'transport' ? 'victime à bord' : 'disponible'}</span><h2>${titres[J.phase]}</h2></div>
+      return `${J.phase === 'transit' ? conduiteHTML(m) : ''}<div><span class="sous">${echapper(nomEngin(m.moi))} · ${J.phase === 'transit' ? 'deux-tons' : J.phase === 'transport' ? 'victime à bord' : 'disponible'}</span><h2>${titres[J.phase]}</h2></div>
         ${J.phase === 'transit' ? ticketHTML(m) : `<div class="bloc"><h3>Intervention terminée</h3>${ligne('Motif', echapper(m.donnees.motif))}${ligne('Lieu', echapper(m.lieu.commune))}</div>`}
         <div class="bloc"><h3>Engins engagés</h3>${enginsHTML(m.engins)}</div>
         <div class="bloc">${ligne('Distance restante', '<span id="reste">–</span>')}</div>
-        ${J.phase !== 'transit' ? '<button class="btn-principal" data-action="rentrer">Passer le trajet et voir le compte rendu</button>' : '<p class="sous">Le conducteur suit l’itinéraire le plus rapide. Le bouton ×1 en haut accélère le temps.</p>'}`;
+        ${J.phase !== 'transit' ? '<button class="btn-principal" data-action="rentrer">Passer le trajet et voir le compte rendu</button>' : `<p class="sous">${m.poste.fonction === 'conducteur' ? 'Vous conduisez : attention aux carrefours à feux.' : 'Le conducteur suit l’itinéraire le plus rapide.'} Le bouton ×1 en haut accélère le temps.</p>`}`;
     }
     case 'surplace': return panneauSurPlace();
     case 'bilan': return '<h2>Compte rendu</h2>';
@@ -606,6 +618,7 @@ function panneauSurPlace() {
   const m = J.mission, i = J.inter;
   let h = `<div><span class="sous">${echapper(nomEngin(m.moi))} · ${echapper(m.lieu.adresse)}</span><h2>${echapper(m.donnees.motif)}</h2></div>
     <div class="bloc"><h3>À votre arrivée</h3><p style="margin:0">${echapper(m.donnees.arrivee)}</p></div>`;
+  h = ambianceHTML(m) + h;
   if (i.choix && i.choix.ouvert) {
     h = `<div class="bloc" style="border-color:var(--jaune)"><h3>Que faites-vous ?</h3><p style="margin:0 0 10px">${echapper(i.choix.def.question)}</p><div class="groupe-actions">${i.choix.def.options.map((o, k) => `<button class="btn" data-action="ch:${k}">${echapper(o.t)}</button>`).join('')}</div></div>` + h;
   }
@@ -678,13 +691,17 @@ $('#panneau').addEventListener('click', (ev) => {
   if (a === 'alerte') { J.prochaineAlerte = Math.min(J.prochaineAlerte, 1.5); J.minutes += entier(10, 50); }
   else if (a === 'partir') partir();
   else if (a.startsWith('cas:')) commencerActivite(a.slice(4));
+  else if (a.startsWith('poste:')) { const v = V(), q = POSTES.find((x) => x.id === a.slice(6)); if (q) { v.poste = q.id; dire('Adc Garnier, chef de garde', `C’est noté : tu es ${q.nom.toLowerCase()}${enDoublure(q, J.carriere.xp) ? ', en doublure. Je t’aurai à l’œil' : ''}.`, 'chef'); sauver(); } }
+  else if (a.startsWith('iti:') && J.mission) J.mission.choixIti = +a.slice(4);
+  else if (a.startsWith('cond:') && J.mission) repondreConduite(J.mission, +a.slice(5));
+  else if (a.startsWith('amb:') && J.mission) repondreAmbiance(J.mission, +a.slice(4));
   else if (a.startsWith('tenue:')) changerTenue(a.slice(6));
   else if (a.startsWith('ev:')) repondreEvenement(+a.slice(3));
   else if (a.startsWith('ch:') && J.inter) J.inter.repondreChoix(+a.slice(3));
   else if (a.startsWith('eq:') && J.mission) { const id = a.slice(3); if (J.mission.equipement.has(id)) J.mission.equipement.delete(id); else J.mission.equipement.add(id); }
   else if (a === 'rentrer') rentrerDirectement();
   else if (a === 'conseil' && J.inter) J.inter.demanderConseil();
-  else if (a.startsWith('act:') && J.inter) { J.inter.lancer(a.slice(4)); }
+  else if (a.startsWith('act:') && J.inter && !(J.mission.ambiance && J.mission.ambiance.ouvert)) { J.inter.lancer(a.slice(4)); }
   J.dernierPanneau = '';
 });
 
@@ -782,7 +799,7 @@ function boucle(maintenant) {
   dernier = maintenant;
   J.tReel += dtReel;
   const echelle = (ECHELLE[J.phase] || 10) * (['transit', 'surplace', 'transport', 'retour'].includes(J.phase) ? J.multi : 1);
-  const dt = dtReel * echelle;
+  const dt = dtReel * echelle * (J.phase === 'transit' && J.mission && J.mission.conduite && J.mission.conduite.ouvert ? 0.08 : 1);
   if (J.phase !== 'titre' && J.phase !== 'bilan') J.minutes += dt / 60;
   if (J.minutes >= 1440) { J.minutes -= 1440; J.jour++; }
 
@@ -793,7 +810,8 @@ function boucle(maintenant) {
   }
   if (J.phase === 'habillage') { J.minuteur -= dtReel; if (J.minuteur <= 0) demarrerTransit(); }
   if (J.phase === 'hopital') { J.minuteur -= dtReel; if (J.minuteur <= 0) commencerRetour(); }
-  if (J.phase === 'surplace' && J.inter) { J.inter.maj(dt); if (J.inter.termine) finSurPlace(); }
+  if (J.phase === 'transit' && J.mission.poste.fonction === 'conducteur') surveillerCarrefours(J.mission);
+  if (J.phase === 'surplace' && J.inter && !(J.mission.ambiance && J.mission.ambiance.ouvert)) { J.inter.maj(dt); if (J.inter.termine) finSurPlace(); }
 
   const dtEngins = J.phase === 'garde' || J.phase === 'titre' ? dtReel * 6 : dt;
   for (const e of J.engins) {

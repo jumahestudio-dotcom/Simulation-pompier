@@ -92,7 +92,7 @@ const VILLE = (() => {
   }
 
   // ---------- Les autres centres travaillent aussi ----------
-  const MOTIFS = { VSAV: ['malaise', 'chute de personne âgée', 'détresse respiratoire', 'blessé sur la voie publique'], FPT: ['feu de poubelle', 'odeur de fumée', 'feu de cuisine'], FPTSR: ['feu de véhicule', 'accident de la route'], VSR: ['accident de la route'], SMUR: ['arrêt cardiaque', 'douleur thoracique'], VTU: ['inondation', 'arbre sur la chaussée'] };
+  const MOTIFS = { VSAV: ['malaise', 'chute de personne âgée', 'détresse respiratoire', 'blessé sur la voie publique'], FPT: ['feu de poubelle', 'odeur de fumée', 'feu de cuisine'], FPTSR: ['feu de véhicule', 'accident de la route'], VSR: ['accident de la route'], SMUR: ['arrêt cardiaque', 'douleur thoracique'], VTU: ['inondation', 'arbre sur la chaussée'], CCF: ['feu de broussailles'] };
   function activiteAutresCentres(J, dtReel, dire, nomEngin) {
     J.prochaineSortie = (J.prochaineSortie ?? 20) - dtReel;
     if (J.prochaineSortie > 0) return;
