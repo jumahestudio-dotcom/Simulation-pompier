@@ -1,3 +1,5 @@
+> **Nouvelle version navigateur (2D)** : le jeu continue dans le dossier [`jeu-html`](jeu-html/LISEZMOI.md). Ouvrez `jeu-html/index.html` dans votre navigateur pour jouer, sans rien installer. La version Godot ci-dessous est en pause.
+
 # Simulation Sapeur-Pompier — prototype
 
 Jeu de simulation de sapeur-pompier français, fait avec **Godot 4** (gratuit).
