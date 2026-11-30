@@ -90,6 +90,7 @@ class Intervention {
     if (!a.duree) { this.terminerAction(id); return true; }
     this.encours = { id, t: 0, duree: a.duree * (this.facteurDuree ? this.facteurDuree(id) : 1) };
     SON.clic();
+    if (id === 'attaque') SON.eau(); else if (id === 'bilan_comp') SON.scope(); else if (id === 'dsa') SON.dsa();
     return true;
   }
   maj(dt) {

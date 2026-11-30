@@ -86,7 +86,7 @@ function apresIntervention(v, equipage, note) {
 function equipeHTML(v) {
   const lignes = collegues().map((c) => {
     const a = aff(v, c.nom);
-    return `<div class="ligne"><span>${echapper(c.grade + ' ' + c.nom)} <small class="sous">· ${echapper(trait(c.nom).nom)}</small></span><span style="display:flex;gap:8px;align-items:center"><span class="sous" style="min-width:64px;text-align:right">${humeur(a)}</span><button class="btn-mini" data-action="parler:${echapper(c.nom)}" ${v.activite ? 'disabled' : ''}>Parler</button></span></div>`;
+    return `<div class="ligne"><span style="display:flex;gap:8px;align-items:center">${portraitSVG(c.nom, 26)}<span>${echapper(c.grade + ' ' + c.nom)} <small class="sous">· ${echapper(trait(c.nom).nom)}</small></span></span><span style="display:flex;gap:8px;align-items:center"><span class="sous" style="min-width:64px;text-align:right">${humeur(a)}</span><button class="btn-mini" data-action="parler:${echapper(c.nom)}" ${v.activite ? 'disabled' : ''}>Parler</button></span></div>`;
   }).join('');
   const nb = collegues().filter((c) => aff(v, c.nom) < 25).length;
   return `<details class="bloc" ${J.equipeOuverte ? 'open' : ''}><summary data-action="equipe"><h3 style="display:inline">L’équipe du centre${nb ? ` · ${nb} en froid avec vous` : ''}</h3></summary>${lignes}

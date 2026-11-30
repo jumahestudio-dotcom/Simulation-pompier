@@ -126,7 +126,7 @@ function passerExamen() {
   if (g === null) return;
   const qs = QUESTIONS_EXAMEN.slice().sort(() => hasard() - 0.5).slice(0, 5);
   lancerEvaluation(EXAMENS[g], qs, 4, (ok) => {
-    if (ok) { c.examens = c.examens || []; c.examens.push(g); dire(chefDeGarde(), `${EXAMENS[g]} réussi ! Ta nomination au grade de ${GRADES[g].nom.toLowerCase()} est signée.`, 'bien'); SON.ok(); }
+    if (ok) { c.examens = c.examens || []; c.examens.push(g); dire(chefDeGarde(), `${EXAMENS[g]} réussi ! Ta nomination au grade de ${GRADES[g].nom.toLowerCase()} est signée.`, 'bien'); SON.fanfare(); }
     else { V().moral = borne(V().moral - 10, 0, 100); dire(chefDeGarde(), 'Raté de peu. On révise et tu le repasses à la prochaine session.', 'alerte'); }
     sauver(); majBarre();
   });

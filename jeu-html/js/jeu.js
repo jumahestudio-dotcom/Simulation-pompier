@@ -28,7 +28,10 @@ function dire(qui, texte, type) {
   const r = $('#radio');
   const d = document.createElement('div');
   d.className = 'msg ' + (type || 'chef');
-  d.innerHTML = `<span class="qui">${echapper(qui)} · ${heureTexte(J.minutes)}</span>${echapper(texte)}`;
+  const portrait = portraitPour(qui);
+  d.innerHTML = `${portrait}<div><span class="qui">${echapper(qui)} · ${heureTexte(J.minutes)}</span>${echapper(texte)}</div>`;
+  if (portrait) d.classList.add('avec-portrait');
+  if (type === 'radio' || /^(CTA|CODIS)/.test(qui)) SON.radio();
   r.appendChild(d);
   while (r.children.length > 7) r.removeChild(r.firstChild);
   setTimeout(() => { d.style.transition = 'opacity 1s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 1000); }, 26000);
@@ -506,12 +509,13 @@ function afficherBilan() {
   const apres = gradeActuel(c.xp);
   const mention = r.note >= 17 ? 'Excellent travail' : r.note >= 14 ? 'Bon travail' : r.note >= 10 ? 'Correct, mais à revoir' : 'Insuffisant';
   const lignes = r.remarques.map((x) => `<li class="${x.p < 0 ? 'moins' : 'plus'}">${echapper(x.t)}${x.p < 0 ? ` <span class="sous">(${x.p})</span>` : ''}</li>`).join('');
+  if (apres > avant) setTimeout(() => SON.fanfare(), 400);
   const promo = apres > avant ? `<div class="bloc"><h3>Promotion</h3><b style="font:700 24px var(--f-titre)">Vous êtes nommé${''} ${GRADES[apres].nom} !</b><p class="sous">Nouveaux emplois : ${GRADES[apres].role}. Choisissez votre nouveau poste dans « Votre poste » à la caserne.</p></div>` : '';
   const duree = (m.finMinutes - m.arriveeMinutes);
   ecran(`
     <div class="carton">
       <div class="bandes"></div>
-      <div><span class="sous">Compte rendu de sortie de secours · ${echapper(nomEngin(m.moi))} · ${echapper(FONCTIONS[m.poste.fonction])}${enDoublure(m.poste, c.xp) ? ' en doublure' : ''}</span><h1 style="font-size:40px">${echapper(m.donnees.motif)}</h1>
+      <div><span class="sous">Compte rendu de sortie de secours · ${echapper(nomEngin(m.moi))} · ${echapper(FONCTIONS[m.poste.fonction])}${enDoublure(m.poste, c.xp) ? ' en doublure' : ''}</span><h1 style="font-size:40px">${pictoSVG(m.sc.cat, 40)} ${echapper(m.donnees.motif)}</h1>
       <span class="sous">${echapper(m.lieu.adresse)}, ${echapper(m.lieu.commune)} · ${Math.max(1, Math.round(duree))} min sur place</span></div>
       <div class="deux">
         <div><div class="note">${String(r.note).replace('.', ',')}<small> / 20</small></div><b>${mention}</b></div>
@@ -533,6 +537,7 @@ function ecranTitre() {
   ecran(`
     <div class="carton">
       <div class="bandes"></div>
+      ${ILLUSTRATION_TITRE}
       <h1>Sapeurs <span>de Touraine</span></h1>
       <p>Vous prenez votre garde de sapeur 2e classe au centre de secours de <b>Joué-lès-Tours</b>, dans un SDIS fictif inspiré de l’Indre-et-Loire. Quand l’alerte sonne, habillez-vous, partez, et faites le bon geste au bon moment. Chaque intervention est notée sur 20 par votre chef d’agrès et vous fait gagner de l’expérience pour monter en grade.</p>
       ${c ? `<div class="bloc"><h3>Votre carrière</h3><div class="ligne"><span>${echapper(c.nom)}</span><b>${GRADES[gradeActuel(c.xp)].nom}</b></div><div class="ligne"><span>Interventions</span><b>${c.interventions}</b></div><div class="ligne"><span>Expérience</span><b>${c.xp} XP</b></div></div>`
@@ -571,7 +576,7 @@ function ticketHTML(m) {
   return `<div class="ticket">
     <div class="t-entete"><span>CTA-CODIS 37*</span><span>${heureTexte(m.debut)}</span></div>
     <div>DÉPART RÉFLEXE</div>
-    <div class="t-motif">${echapper(m.donnees.motif)}</div>
+    <div class="t-motif">${pictoSVG(m.sc.cat, 24)} ${echapper(m.donnees.motif)}</div>
     <div>${echapper(m.lieu.adresse)}<br>${echapper(m.lieu.commune.toUpperCase())}</div>
     <div style="margin-top:6px">${echapper(m.donnees.rens)}</div>
     <div class="t-engins">${m.engins.map((e) => echapper(nomEngin(e))).join(' · ')}</div>
@@ -871,6 +876,8 @@ function boucle(maintenant) {
     if (Math.abs(c.x - J.cam.x) < 0.5 && Math.abs(c.z - J.cam.z) < 0.01) J.camCible = null;
   }
 
+  SON.moteur(['transit', 'transport', 'retour'].includes(J.phase));
+  SON.feu(J.phase === 'surplace' && J.inter instanceof InterventionFeu ? Math.min(1, J.inter.feuTotal() / J.inter.pieces.length / 60) : 0);
   try { dessiner(cv); } catch (err) { console.error(err); }
   $('#h-heure').textContent = heureTexte(J.minutes);
   $('#h-jour').textContent = 'J' + J.jour;

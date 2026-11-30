@@ -50,6 +50,9 @@ Rien à installer.
 - **Vraie carrière** : stages de formation avec évaluation (secours routier, feux de forêts, conducteur,
   chef d'agrès VSAV et tout engin), examens professionnels de sergent et d'adjudant puis concours de lieutenant,
   mutations vers Tours-Centre ou Chambray (avec leurs propres équipages).
+- **Son et images** : tout est fabriqué par le jeu, sans aucun fichier. Sons : bip d'alerte, deux-tons, souffle
+  radio, moteur, crépitement du feu, jet de lance, défibrillateur, scope, fanfare de promotion. Images : portrait
+  dessiné de chaque collègue dans la radio et l'équipe, pictogrammes des interventions, illustration de l'écran titre.
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

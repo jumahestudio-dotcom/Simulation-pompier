@@ -172,3 +172,9 @@ details.bloc > summary { cursor: pointer; list-style: none; }
 details.bloc > summary::-webkit-details-marker { display: none; }
 details.bloc > summary h3::after { content: ' ▸'; }
 details.bloc[open] > summary h3::after { content: ' ▾'; }
+.msg.avec-portrait { display: flex; gap: 8px; align-items: flex-start; }
+.msg .portrait { flex: none; margin-top: 2px; }
+.portrait { border-radius: 50%; display: inline-block; vertical-align: middle; }
+.picto { display: inline-block; vertical-align: -0.2em; flex: none; }
+.t-motif .picto { vertical-align: -5px; }
+.illustration { width: 100%; max-width: 420px; height: auto; display: block; margin: 4px auto 0; }
