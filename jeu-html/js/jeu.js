@@ -21,7 +21,7 @@ let W = 0, H = 0, DPR = 1;
 const V = () => J.carriere.vie || (J.carriere.vie = nouvelleVie());
 function sauver() { ecrireSauvegarde(CLE_SAUVEGARDE, J.carriere); }
 function saison() { const m = new Date().getMonth() + 1; return m === 12 || m <= 2 ? 'hiver' : m >= 6 && m <= 8 ? 'ete' : 'automne'; }
-function gradeActuel(xp) { let g = 0; GRADES.forEach((gr, i) => { if (xp >= gr.xp) g = i; }); return g; }
+function gradeActuel(xp) { let g = 0; GRADES.forEach((gr, i) => { if (xp >= gr.xp) g = i; }); return Math.min(g, plafondGrade(J.carriere)); }
 
 // ===================== Radio et dialogues =====================
 function dire(qui, texte, type) {
@@ -55,7 +55,7 @@ function creerEngins() {
     }
   }
 }
-const nomEngin = (e) => e.caserne.id === 'joue' ? e.label : `${e.label} ${e.caserne.nom}`;
+const nomEngin = (e) => e.caserne.id === maCaserne() ? e.label : `${e.label} ${e.caserne.nom}`;
 
 function longueur(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += distance(pts[i - 1], pts[i]); return L; }
 
@@ -151,8 +151,8 @@ const MONDE = {
   heure: () => heureTexte(J.minutes),
   surPlace(type) { return J.mission.engins.some((e) => (e.type === type || (e.type === 'FPTSR' && (type === 'FPT' || type === 'VSR'))) && e.statut === 'sur les lieux'); },
   nomEquipier(type, cle) {
-    const e = J.mission.engins.find((x) => x.type === type && x.caserne.id === 'joue');
-    const eq = e && EQUIPAGES[e.label];
+    const e = J.mission.engins.find((x) => x.type === type && x.caserne.id === maCaserne());
+    const eq = e && equipagesDe()[e.label];
     const c = eq && eq.find((x) => x.cle === cle);
     return c ? c.grade + ' ' + c.nom : 'Chef d’agrès ' + type;
   },
@@ -195,7 +195,7 @@ const MONDE = {
 function choisirEngin(type, lieu, deja) {
   const libres = J.engins.filter((e) => e.statut === 'disponible' && !deja.includes(e) && (e.type === type || (e.type === 'FPTSR' && (type === 'FPT' || type === 'VSR'))));
   if (!libres.length) return null;
-  const joue = libres.filter((e) => e.caserne.id === 'joue');
+  const joue = libres.filter((e) => e.caserne.id === maCaserne());
   if (joue.length && type !== 'SMUR') return joue[0];
   libres.sort((a, b) => distance(a, lieu.parking) - distance(b, lieu.parking));
   return libres[0];
@@ -207,22 +207,24 @@ function nouvelleMission() {
   let sc = J.forcer && SCENARIOS.find((x) => x.id === J.forcer);
   if (!sc) { sc = tirerScenario(J.minutes % 1440, saison()); for (let k = 0; k < 10 && !missionCompatible(sc, poste) && hasard() < 0.85; k++) sc = tirerScenario(J.minutes % 1440, saison()); }
   const donnees = sc.creer();
-  const lieu = CARTE.lieu(sc.lieu, sc.secteur);
+  const lieu = CARTE.lieu(sc.lieu, sc.secteur === 'joue' ? maCaserne() : sc.secteur);
   const engins = [];
   // L'engin du joueur d'abord (au VSAV 1 pour les secours, au FPT ou au VTU sinon)
-  const moi = J.engins.find((e) => e.caserne.id === 'joue' && e.type === sc.joueur && e.statut === 'disponible');
+  let moi = null;
+  for (const t of { VTU: ['VTU', 'FPT', 'FPTSR'], FPT: ['FPT', 'FPTSR'], VSR: ['VSR', 'FPTSR'] }[sc.joueur] || [sc.joueur]) { moi = J.engins.find((e) => e.caserne.id === maCaserne() && e.type === t && e.statut === 'disponible'); if (moi) break; }
   if (!moi) { J.prochaineAlerte = 10; return; }
   engins.push(moi);
   for (const type in sc.depart) {
     let n = sc.depart[type] - (type === sc.joueur ? 1 : 0);
     while (n-- > 0) {
       let e = null;
-      if (type === 'VSAV' && sc.joueur !== 'VSAV') e = J.engins.find((x) => x.label === 'VSAV 2' && x.caserne.id === 'joue' && x.statut === 'disponible');
+      if (type === 'VSAV' && sc.joueur !== 'VSAV') e = J.engins.find((x) => x.type === 'VSAV' && x.label !== 'VSAV 1' && x.caserne.id === maCaserne() && x.statut === 'disponible');
       e = e || choisirEngin(type, lieu, engins);
       if (e) engins.push(e);
     }
   }
-  const equipage = equipagePour(EQUIPAGES[moi.label] || EQUIPAGES.FPT, poste);
+  const eqs = equipagesDe();
+  const equipage = equipagePour(eqs[moi.label] || eqs[moi.type] || eqs['FPT 1'] || eqs.FPTSR || EQUIPAGES.FPT, poste);
   J.mission = { sc, donnees, lieu, engins, moi, equipage, poste, debut: J.minutes, alerteReel: J.tReel, vsavPrincipal: engins.find((e) => e.type === 'VSAV' && e !== moi) };
   if (poste.fonction === 'conducteur') preparerItineraires(J.mission, ancreCaserne(moi.caserne), lieu);
   const v = V();
@@ -283,7 +285,7 @@ function partirSurIntervention(e, retardJeu) {
 
 function demarrerTransit() {
   const m = J.mission;
-  for (const e of m.engins) partirSurIntervention(e, e.caserne.id === 'joue' ? 0 : entre(40, 90));
+  for (const e of m.engins) partirSurIntervention(e, e.caserne.id === maCaserne() ? 0 : entre(40, 90));
   J.phase = 'transit'; J.suivre = m.moi;
   dire(nomEngin(m.moi), `CODIS, ${nomEngin(m.moi)}, parti.`, 'radio');
   SON.demarrerSirene();
@@ -432,7 +434,7 @@ function finirActivite() {
   if (a.xp) { J.carriere.xp += a.xp; majBarre(); }
   const THEMES = { sav: 'secourisme et bilans', avp: 'désincarcération sur une épave', feu: 'établissements et attaque sous ARI', od: 'tronçonnage et épuisement' };
   const txt = a.fin || `Manœuvre « ${THEMES[v.derniereManoeuvre]} » : compétence améliorée.`;
-  dire('Adc Garnier, chef de garde', txt + (a.xp ? ` (+${a.xp} XP)` : ''), 'bien');
+  dire(chefDeGarde() + ', chef de garde', txt + (a.xp ? ` (+${a.xp} XP)` : ''), 'bien');
   sauver();
   if (hasard() < 0.45) lancerEvenement();
 }
@@ -471,7 +473,7 @@ function majVie(dtMin, dtReel) {
   v.fatigue = borne(v.fatigue + dtMin * 0.012, 0, 100);
   if (v.activite) { v.activite.reste -= dtMin; if (v.activite.reste <= 0) finirActivite(); }
   else if (!v.evenement && hasard() < dtReel * 0.012) lancerEvenement();
-  if (hasard() < dtReel * 0.01) { const c = choix(COLLEGUES.filter((x) => trait(x.nom).lignes.length)); dire(c.grade + ' ' + c.nom, choix(trait(c.nom).lignes), 'chef'); }
+  if (hasard() < dtReel * 0.01) { const c = choix(collegues().filter((x) => trait(x.nom).lignes.length)); dire(c.grade + ' ' + c.nom, choix(trait(c.nom).lignes), 'chef'); }
 }
 function jaugeHTML(nom, val, inverse) {
   const bon = inverse ? 100 - val : val;
@@ -547,7 +549,7 @@ function ecranTitre() {
       ecrireSauvegarde(CLE_SAUVEGARDE, J.carriere);
     }
     fermerEcran(); J.phase = 'garde'; J.prochaineAlerte = 25; majBarre(); J.dernierPanneau = '';
-    dire('Adc Garnier, chef de garde', `Bienvenue ${J.carriere.nom}. Tu es équipier VSAV et BAL au FPT aujourd’hui. Reste près de la remise.`, 'chef');
+    dire(chefDeGarde() + ', chef de garde', `Bienvenue ${J.carriere.nom}. Tu es équipier VSAV et BAL au FPT aujourd’hui. Reste près de la remise.`, 'chef');
   };
   const raz = $('#b-raz');
   if (raz) raz.onclick = () => { J.carriere = null; ecrireSauvegarde(CLE_SAUVEGARDE, null); ecranTitre(); };
@@ -556,8 +558,10 @@ function ecranTitre() {
 function majBarre() {
   const c = J.carriere || { xp: 0 };
   const g = gradeActuel(c.xp), suivant = GRADES[g + 1];
+  $('.b-cs').textContent = 'CS ' + centre().nom;
   $('#g-nom').textContent = (J.carriere ? J.carriere.nom + ' · ' : '') + GRADES[g].nom;
-  $('#g-xp').textContent = suivant ? `${c.xp} / ${suivant.xp} XP` : `${c.xp} XP`;
+  $('#g-xp').textContent = suivant ? `${c.xp} / ${suivant.xp} XP${c.xp >= suivant.xp ? ' · examen requis' : ''}` : `${c.xp} XP`;
+  if (suivant && c.xp >= suivant.xp) { $('#g-barre').style.width = '100%'; return; }
   $('#g-barre').style.width = suivant ? (100 * (c.xp - GRADES[g].xp) / (suivant.xp - GRADES[g].xp)) + '%' : '100%';
 }
 
@@ -583,12 +587,12 @@ function panneauHTML() {
     case 'titre': return '<h2>Sapeurs de Touraine</h2>';
     case 'garde': {
       const g = gradeActuel(c.xp), v = V();
-      const joue = J.engins.filter((e) => e.caserne.id === 'joue');
+      const joue = J.engins.filter((e) => e.caserne.id === maCaserne());
       const hist = c.historique.slice(0, 5).map((h) => ligne(`${echapper(h.quand)} · ${echapper(h.motif)}`, String(h.note).replace('.', ',') + '/20')).join('');
       const ev = evenementCourant(v);
       const act = v.activite && ACTIVITES.find((a) => a.id === v.activite.id);
       const comp = (n) => '●'.repeat(v.competences[n] || 0) + '○'.repeat(3 - (v.competences[n] || 0));
-      return `<div><span class="sous">Centre de secours de Joué-lès-Tours · ${echapper(GRADES[g].nom)}</span><h2>Vie de caserne</h2></div>
+      return `<div><span class="sous">Centre de secours de ${echapper(centre().nom)} · ${echapper(GRADES[g].nom)}</span><h2>Vie de caserne</h2></div>
         ${ev ? `<div class="bloc" style="border-color:var(--jaune)"><h3>Un choix à faire</h3><p style="margin:0 0 10px">${echapper(ev.question)}</p><div class="groupe-actions">${ev.options.map((o, k) => `<button class="btn" data-action="ev:${k}">${echapper(o.t)}</button>`).join('')}</div></div>` : ''}
         ${act ? `<div class="bloc"><h3>En cours</h3>${echapper(act.nom)}<div class="progression"><div id="prog-act"></div></div></div>` : ''}
         <div class="bloc"><h3>Votre état</h3>${jaugeHTML('Forme', v.forme)}${jaugeHTML('Fatigue', v.fatigue, true)}${jaugeHTML('Moral', v.moral)}${jaugeHTML('Avec l’équipe', v.relation)}
@@ -597,6 +601,7 @@ function panneauHTML() {
           <p class="sous" style="margin:8px 0 0">À l’alerte, il faudra enfiler ce qui manque : plus vous êtes loin de la tenue d’intervention, plus le départ est long.</p></div>
         ${posteHTML(v, c.xp)}
         ${equipeHTML(v)}
+        ${carriereHTML(c)}
         <div><h3 class="cat-actions" style="margin:0 0 6px">Activités</h3><div class="groupe-actions">${ACTIVITES.map((a) => {
           const dispo = activiteDisponible(a, J.minutes);
           const fait = (a.id === 'inventaire_vsav' && v.verifie.VSAV) || (a.id === 'inventaire_fpt' && v.verifie.FPT);
@@ -709,9 +714,13 @@ $('#panneau').addEventListener('click', (ev) => {
   if (a === 'alerte') { J.prochaineAlerte = Math.min(J.prochaineAlerte, 1.5); J.minutes += entier(10, 50); }
   else if (a === 'partir') partir();
   else if (a.startsWith('cas:')) commencerActivite(a.slice(4));
+  else if (a === 'carriere') { ev.preventDefault(); J.carriereOuverte = !J.carriereOuverte; }
+  else if (a.startsWith('form:')) suivreFormation(a.slice(5));
+  else if (a === 'examen') passerExamen();
+  else if (a.startsWith('mut:')) muter(a.slice(4));
   else if (a === 'equipe') { ev.preventDefault(); J.equipeOuverte = !J.equipeOuverte; }
-  else if (a.startsWith('parler:')) { const v = V(), nom = a.slice(7), col = COLLEGUES.find((x) => x.nom === nom); if (col && !v.activite && !v.evenement) { const t = parlerA(v, nom, J.jour * 1440 + J.minutes); if (t) { J.minutes += 10; dire('Vous', `Avec ${col.grade} ${col.nom} : ${t}`, 'bien'); sauver(); } else dire(col.grade + ' ' + col.nom, 'On a déjà discuté tout à l’heure, je suis occupé là.', 'chef'); } }
-  else if (a.startsWith('poste:')) { const v = V(), q = POSTES.find((x) => x.id === a.slice(6)); if (q) { v.poste = q.id; dire('Adc Garnier, chef de garde', `C’est noté : tu es ${q.nom.toLowerCase()}${enDoublure(q, J.carriere.xp) ? ', en doublure. Je t’aurai à l’œil' : ''}.`, 'chef'); sauver(); } }
+  else if (a.startsWith('parler:')) { const v = V(), nom = a.slice(7), col = collegues().find((x) => x.nom === nom); if (col && !v.activite && !v.evenement) { const t = parlerA(v, nom, J.jour * 1440 + J.minutes); if (t) { J.minutes += 10; dire('Vous', `Avec ${col.grade} ${col.nom} : ${t}`, 'bien'); sauver(); } else dire(col.grade + ' ' + col.nom, 'On a déjà discuté tout à l’heure, je suis occupé là.', 'chef'); } }
+  else if (a.startsWith('poste:')) { const v = V(), q = POSTES.find((x) => x.id === a.slice(6)); if (q) { v.poste = q.id; dire(chefDeGarde() + ', chef de garde', `C’est noté : tu es ${q.nom.toLowerCase()}${enDoublure(q, J.carriere.xp) ? ', en doublure. Je t’aurai à l’œil' : ''}.`, 'chef'); sauver(); } }
   else if (a.startsWith('iti:') && J.mission) J.mission.choixIti = +a.slice(4);
   else if (a.startsWith('cond:') && J.mission) repondreConduite(J.mission, +a.slice(5));
   else if (a.startsWith('amb:') && J.mission) repondreAmbiance(J.mission, +a.slice(4));
@@ -730,7 +739,7 @@ $('#panneau').addEventListener('click', (ev) => {
 // ===================== Caméra =====================
 function centreVue() { return W >= 760 ? { x: (W - 410) / 2, y: H / 2 + 20 } : { x: W / 2, y: H * 0.26 + 30 }; }
 function viserPoint(x, y, z) { J.camCible = { x, y, z: z || J.cam.z }; }
-function viserCaserne() { const b = CARTE.blocDe(CASERNES[0].bloc); viserPoint((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, W < 760 ? 2.2 : 3); }
+function viserCaserne() { const b = CARTE.blocDe(centre().bloc); viserPoint((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, W < 760 ? 2.2 : 3); }
 
 let glisse = null;
 canvas.addEventListener('pointerdown', (e) => { glisse = { x: e.clientX, y: e.clientY, cx: J.cam.x, cy: J.cam.y }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('glisse'); });

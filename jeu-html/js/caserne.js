@@ -73,10 +73,10 @@ const EVENEMENTS = [
     ],
   },
   {
-    id: 'poteaux', question: 'L’Adc Garnier cherche un volontaire pour contrôler les poteaux d’incendie du secteur.',
+    id: 'poteaux', question: 'Le chef de garde cherche un volontaire pour contrôler les poteaux d’incendie du secteur.',
     options: [
-      { t: 'Se porter volontaire', effet: { xp: 15, fatigue: 8, relation: 5, minutes: 60 }, rep: 'Garnier : « Bien. Prends le VTU avec Henry. »' },
-      { t: 'Se faire discret', effet: { relation: -4 }, rep: 'Garnier note qui se défile…' },
+      { t: 'Se porter volontaire', effet: { xp: 15, fatigue: 8, relation: 5, minutes: 60 }, rep: 'Le chef de garde : « Bien. Prends le VTU avec Henry. »' },
+      { t: 'Se faire discret', effet: { relation: -4 }, rep: 'Le chef de garde note qui se défile…' },
     ],
   },
   {

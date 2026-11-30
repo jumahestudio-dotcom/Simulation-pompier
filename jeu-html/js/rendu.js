@@ -305,7 +305,7 @@ const RENDU = (() => {
     for (const c of CASERNES) {
       const b = CARTE.blocDe(c.bloc); const [sx, sy] = vers((b.x1 + b.x2) / 2, b.y1 - 4);
       if (c.hopital) continue;
-      etiquette(ctx, 'CS ' + c.nom, sx, sy, c.id === 'joue' ? '#d42a2f' : 'rgba(160,30,35,.9)', '#fff');
+      etiquette(ctx, 'CS ' + c.nom, sx, sy, c.id === maCaserne() ? '#d42a2f' : 'rgba(160,30,35,.9)', '#fff');
     }
     for (const id in HOPITAUX) {
       const h = HOPITAUX[id]; const b = CARTE.blocDe(h.bloc); const [sx, sy] = vers((b.x1 + b.x2) / 2, b.y2 + 4);

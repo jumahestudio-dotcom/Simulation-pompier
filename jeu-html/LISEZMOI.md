@@ -47,6 +47,9 @@ Rien à installer.
 - **Équipe vivante** : seize collègues avec chacun son caractère (blagueur, exigeant, râleur, discret…) et son
   affinité avec vous. On peut discuter avec eux ; ils se disputent, vous charrient, demandent de l'aide.
   Une équipe soudée travaille plus vite sur intervention, et l'équipage vous juge sur votre travail.
+- **Vraie carrière** : stages de formation avec évaluation (secours routier, feux de forêts, conducteur,
+  chef d'agrès VSAV et tout engin), examens professionnels de sergent et d'adjudant puis concours de lieutenant,
+  mutations vers Tours-Centre ou Chambray (avec leurs propres équipages).
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

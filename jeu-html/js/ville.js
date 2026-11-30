@@ -99,7 +99,7 @@ const VILLE = (() => {
     J.prochaineSortie = entre(35, 90);
     const dehors = J.engins.filter((e) => e.statut === 'autre intervention').length;
     if (dehors >= 3) return;
-    const libres = J.engins.filter((e) => e.statut === 'disponible' && e.caserne.id !== 'joue' && MOTIFS[e.type]);
+    const libres = J.engins.filter((e) => e.statut === 'disponible' && e.caserne.id !== maCaserne() && MOTIFS[e.type]);
     if (!libres.length) return;
     const e = choix(libres);
     // On garde toujours au moins un engin de ce type disponible hors de Joué

@@ -3,19 +3,19 @@
 // le message d'ambiance et commande, sous l'œil du chef de garde.
 
 const POSTES = [
-  { id: 'eq_vsav', engin: 'VSAV', fonction: 'equipier', nom: 'Équipier VSAV 1', grade: 0 },
+  { id: 'eq_vsav', engin: 'VSAV', fonction: 'equipier', nom: 'Équipier VSAV', grade: 0 },
   { id: 'eq_fpt', engin: 'FPT', fonction: 'equipier', nom: 'Équipier FPT (BAL ou BAT)', grade: 0 },
-  { id: 'cod_vsav', engin: 'VSAV', fonction: 'conducteur', nom: 'Conducteur VSAV 1', grade: 2 },
-  { id: 'cod_fpt', engin: 'FPT', fonction: 'conducteur', nom: 'Conducteur FPT', grade: 2 },
-  { id: 'ca_vsav', engin: 'VSAV', fonction: 'chef', nom: 'Chef d’agrès VSAV 1', grade: 3 },
-  { id: 'ca_fpt', engin: 'FPT', fonction: 'chef', nom: 'Chef d’agrès FPT', grade: 4 },
+  { id: 'cod_vsav', engin: 'VSAV', fonction: 'conducteur', nom: 'Conducteur VSAV', grade: 2, formation: 'COD' },
+  { id: 'cod_fpt', engin: 'FPT', fonction: 'conducteur', nom: 'Conducteur FPT', grade: 2, formation: 'COD' },
+  { id: 'ca_vsav', engin: 'VSAV', fonction: 'chef', nom: 'Chef d’agrès VSAV', grade: 3, formation: 'CA_VSAV' },
+  { id: 'ca_fpt', engin: 'FPT', fonction: 'chef', nom: 'Chef d’agrès FPT', grade: 4, formation: 'CA_FPT' },
 ];
 const FONCTIONS = { equipier: 'Équipier', conducteur: 'Conducteur', chef: 'Chef d’agrès' };
 const TUTEUR = { nom: 'Garnier', grade: 'Adc', role: 'Chef de garde (tuteur)', cle: 'ca', caractere: 'exigeant mais juste' };
 
 function posteDe(v) { return POSTES.find((p) => p.id === v.poste) || POSTES[0]; }
 // Le poste est-il tenu au-dessus de son grade (en doublure) ?
-function enDoublure(p, xp) { return gradeActuel(xp) < p.grade; }
+function enDoublure(p, xp) { return gradeActuel(xp) < p.grade || (p.formation && !aFormation(J.carriere, p.formation)); }
 function bonusXP(p, xp) { return enDoublure(p, xp) ? 0.8 : p.fonction === 'chef' ? 1.3 : p.fonction === 'conducteur' ? 1.15 : 1; }
 
 // Le tirage des missions suit le poste : au VSAV surtout du secours à personne,
@@ -24,7 +24,7 @@ function missionCompatible(sc, p) { return p.engin === 'VSAV' ? sc.joueur === 'V
 
 // L'équipage vu par le joueur : il prend la place du conducteur ou du chef d'agrès
 function equipagePour(base, p) {
-  if (p.fonction === 'chef') return base.map((c) => c.cle === 'ca' ? TUTEUR : c);
+  if (p.fonction === 'chef') { const g = CHEFS_DE_GARDE[maCaserne()]; return base.map((c) => c.cle === 'ca' ? { ...TUTEUR, nom: g.nom, grade: g.grade } : c); }
   if (p.fonction === 'conducteur') return base.map((c) => c.cle === 'cod' ? { ...c, role: 'Équipier' } : c);
   return base;
 }
@@ -131,7 +131,7 @@ function repondreAmbiance(m, k) {
   m.ambiance.ouvert = false;
   J.inter.remarque(o.p, o.p < 0 ? o.mal : o.bien);
   if (o.p === 0) dire(nomEngin(m.moi), o.t.replace(/[«»]/g, '').trim(), 'radio');
-  else if (o.p === -3) { dire(nomEngin(m.moi), o.t.replace(/[«»]/g, '').trim(), 'radio'); dire('Adc Garnier', 'Tu n’as encore rien vu ! On reconnaît d’abord, on demande ensuite.', 'alerte'); }
+  else if (o.p === -3) { dire(nomEngin(m.moi), o.t.replace(/[«»]/g, '').trim(), 'radio'); dire(chefDeGarde(), 'Tu n’as encore rien vu ! On reconnaît d’abord, on demande ensuite.', 'alerte'); }
   else dire('CTA-CODIS', `${nomEngin(m.moi)}, de CODIS, j’attends votre message d’ambiance…`, 'alerte');
 }
 function ambianceHTML(m) {
@@ -144,6 +144,6 @@ function posteHTML(v, xp) {
   const p = posteDe(v);
   return `<div class="bloc"><h3>Votre poste : ${echapper(p.nom)}${enDoublure(p, xp) ? ' (en doublure)' : ''}</h3>
     <div class="groupe-actions">${POSTES.map((q) => { const d = enDoublure(q, xp);
-      return `<button class="btn ${q.id === p.id ? 'fait' : ''}" data-action="poste:${q.id}" ${q.id === p.id ? 'disabled' : ''}>${echapper(q.nom)}<small>${d ? `en doublure : à partir de ${echapper(GRADES[q.grade].nom.toLowerCase())}, XP réduite` : q.fonction === 'chef' ? 'XP +30 %' : q.fonction === 'conducteur' ? 'XP +15 %' : 'votre emploi'}</small></button>`; }).join('')}</div>
+      return `<button class="btn ${q.id === p.id ? 'fait' : ''}" data-action="poste:${q.id}" ${q.id === p.id ? 'disabled' : ''}>${echapper(q.nom)}<small>${d ? `en doublure (${gradeActuel(xp) < q.grade ? 'à partir de ' + echapper(GRADES[q.grade].nom.toLowerCase()) : 'formation ' + echapper(FORMATIONS.find((f) => f.id === q.formation).nom) + ' requise'}), XP réduite` : q.fonction === 'chef' ? 'XP +30 %' : q.fonction === 'conducteur' ? 'XP +15 %' : 'votre emploi'}</small></button>`; }).join('')}</div>
     <p class="sous" style="margin:8px 0 0">${p.fonction === 'conducteur' ? 'Vous choisissez l’itinéraire et gérez les carrefours.' : p.fonction === 'chef' ? 'Vous transmettez le message d’ambiance et commandez. Le chef de garde vous évalue ; demander conseil coûte plus cher.' : 'Vous suivez les ordres du chef d’agrès.'}</p></div>`;
 }

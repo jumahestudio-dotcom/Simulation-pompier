@@ -16,12 +16,6 @@ const TRAITS = {
 // Le caractère de chaque collègue du centre (noms inventés)
 const CARACTERES = { Lefèvre: 'pedagogue', Diallo: 'blagueur', Bernard: 'bavard', Lambert: 'raleur', Roux: 'timide', Moreau: 'exigeant', Petit: 'tete_brulee', Rousseau: 'perfectionniste', Nguyen: 'timide', Fontaine: 'pedagogue', Girard: 'exigeant', Mercier: 'blagueur', Faure: 'bavard', Blanc: 'bricoleur', Henry: 'raleur', Garnier: 'exigeant' };
 
-const COLLEGUES = (() => {
-  const vus = new Map();
-  for (const engin in EQUIPAGES) for (const c of EQUIPAGES[engin]) if (!vus.has(c.nom)) vus.set(c.nom, { nom: c.nom, grade: c.grade, role: c.role, engin });
-  vus.set('Garnier', { nom: 'Garnier', grade: 'Adc', role: 'Chef de garde', engin: 'garde' });
-  return [...vus.values()];
-})();
 
 function aff(v, nom) { v.affinites = v.affinites || {}; return v.affinites[nom] ?? 50; }
 function changerAff(v, nom, d) { v.affinites = v.affinites || {}; v.affinites[nom] = borne(aff(v, nom) + d, 0, 100); }
@@ -71,7 +65,7 @@ const HISTOIRES = [
     { t: 'Refuser poliment', effet: {}, rep: `${A} : « Une autre fois ! »` }] }),
 ];
 function histoireEquipe(v) {
-  const noms = COLLEGUES.map((c) => c.nom).filter((n) => n !== 'Garnier');
+  const noms = collegues().filter((c) => c.engin !== 'garde').map((c) => c.nom);
   // Les collègues en froid avec vous reviennent plus souvent dans les histoires
   const A = tirer(noms, (n) => (aff(v, n) < 35 ? 3 : 1)), B = choix(noms.filter((n) => n !== A));
   const h = choix(HISTOIRES)(A, B);
@@ -90,11 +84,11 @@ function apresIntervention(v, equipage, note) {
 }
 
 function equipeHTML(v) {
-  const lignes = COLLEGUES.map((c) => {
+  const lignes = collegues().map((c) => {
     const a = aff(v, c.nom);
     return `<div class="ligne"><span>${echapper(c.grade + ' ' + c.nom)} <small class="sous">· ${echapper(trait(c.nom).nom)}</small></span><span style="display:flex;gap:8px;align-items:center"><span class="sous" style="min-width:64px;text-align:right">${humeur(a)}</span><button class="btn-mini" data-action="parler:${echapper(c.nom)}" ${v.activite ? 'disabled' : ''}>Parler</button></span></div>`;
   }).join('');
-  const nb = COLLEGUES.filter((c) => aff(v, c.nom) < 25).length;
+  const nb = collegues().filter((c) => aff(v, c.nom) < 25).length;
   return `<details class="bloc" ${J.equipeOuverte ? 'open' : ''}><summary data-action="equipe"><h3 style="display:inline">L’équipe du centre${nb ? ` · ${nb} en froid avec vous` : ''}</h3></summary>${lignes}
     <p class="sous" style="margin:8px 0 0">Une équipe soudée travaille plus vite sur intervention. Parler prend 10 minutes.</p></details>`;
 }

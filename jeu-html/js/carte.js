@@ -356,7 +356,7 @@ const CARTE = (() => {
   // Un lieu d'intervention : un bâtiment (ou un bout de rue) avec son adresse
   const DOMICILES = ['maison', 'appartement', 'barre', 'tour'];
   function lieu(sorte, secteur) {
-    const dansSecteur = (b) => secteur === 'joue' ? (b.y1 > CHER.y2 && b.x2 <= 1800) : secteur === 'sud' ? b.y1 > CHER.y2 : true;
+    const dansSecteur = (b) => secteur === 'joue' ? (b.y1 > CHER.y2 && b.x2 <= 1800) : secteur === 'chambray' ? (b.y1 > CHER.y2 && b.x1 >= 1800) : secteur === 'tours' ? (b.y1 > LOIRE.y2 && b.y2 < CHER.y1) : secteur === 'sud' ? b.y1 > CHER.y2 : true;
     let candidats = [];
     for (const b of blocs) {
       if (b.special || !dansSecteur(b)) continue;
