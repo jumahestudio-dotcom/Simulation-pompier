@@ -44,6 +44,9 @@ Rien à installer.
 - **Interventions plus longues** : plusieurs victimes (carambolage, intoxication au CO d'une famille, passagers…)
   avec bilan circulaire, triage en urgence absolue, relative ou impliqué, demandes de VSAV et de SMUR en renfort ;
   aggravation possible pendant le transport ; transmission à l'infirmière d'accueil et désinfection du VSAV.
+- **Équipe vivante** : seize collègues avec chacun son caractère (blagueur, exigeant, râleur, discret…) et son
+  affinité avec vous. On peut discuter avec eux ; ils se disputent, vous charrient, demandent de l'aide.
+  Une équipe soudée travaille plus vite sur intervention, et l'équipage vous juge sur votre travail.
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

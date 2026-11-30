@@ -142,6 +142,7 @@ const MONDE = {
     if (v.forme > 80) f *= 0.92;
     const comp = { sav: 'sav', aide: 'sav', avp: 'avp', feu: 'feu', od: 'od', tech: 'feu' }[m.sc.cat];
     f *= 1 - 0.06 * (v.competences[comp] || 0);
+    f *= facteurCohesion(v, m.equipage);
     if (id === 'o2' && m.panneO2) { f *= 2.2; dire(inter.nomCol(inter.chef), 'La bouteille d’oxygène est presque vide ! Va chercher la grosse dans la cellule. Le VSAV n’avait pas été vérifié…', 'alerte'); inter.remarqueUneFois('o2', -4, 'Bouteille d’oxygène presque vide : VSAV pas vérifié en début de garde'); m.panneO2 = false; }
     if (id === 'ari' && m.panneARI) { f *= 2; dire(inter.nomCol(inter.chef), 'Ta bouteille d’ARI n’est qu’à 180 bars ! Change-la vite. Le FPT n’avait pas été contrôlé…', 'alerte'); inter.remarqueUneFois('ari', -4, 'Bouteille d’ARI pas pleine : FPT pas contrôlé en début de garde'); m.panneARI = false; }
     if (id === 'dsa' && m.panneDSA) { f *= 1.8; dire('DSA', 'Batterie faible… Analyse lente…', 'alerte'); inter.remarqueUneFois('dsa', -5, 'DSA à la batterie faible, signalée mais ignorée'); m.panneDSA = false; }
@@ -324,6 +325,7 @@ function debutSurPlace() {
   else if (d <= 200) J.inter.remarque(-2, `Départ un peu lent (${dt} après l’alerte)`);
   else J.inter.remarque(-6, `Départ trop lent (${dt} après l’alerte)`);
   for (const r of m.remarquesTenue) J.inter.remarque(r.p, r.t);
+  { const ch = m.equipage[0]; if (CARACTERES[ch.nom] && aff(V(), ch.nom) < 25) dire(ch.grade + ' ' + ch.nom, 'On fait le boulot, c’est tout. Et sans traîner.', 'chef'); }
   if (m.poste.fonction === 'conducteur') { noterItineraire(m, J.inter); for (const r of m.notesConduite || []) J.inter.remarque(r.p, r.t); }
   if (m.poste.fonction === 'chef') { J.inter.coutConseil = 3; ouvrirAmbiance(m); }
   // Personnages
@@ -440,18 +442,21 @@ function lancerEvenement() {
   const liste = EVENEMENTS.filter((e) => !v.vus.includes(e.id)
     && (e.id !== 'critique' || (derniere && derniere.note < 13))
     && (e.id !== 'dsa' || !v.verifie.VSAV) && (e.id !== 'ari' || !v.verifie.FPT));
-  if (!liste.length) { v.vus = []; return; }
+  if (!liste.length) v.vus = [];
+  if (hasard() < 0.5 || !liste.length) { v.evenementObj = histoireEquipe(v); v.evenement = 'equipe'; SON.clic(); return; }
   const e = choix(liste);
   v.vus.push(e.id); if (v.vus.length > 5) v.vus.shift();
   v.evenement = e.id;
   SON.clic();
 }
+function evenementCourant(v) { return v.evenement === 'equipe' ? v.evenementObj : v.evenement && EVENEMENTS.find((x) => x.id === v.evenement); }
 function repondreEvenement(k) {
-  const v = V(), e = EVENEMENTS.find((x) => x.id === v.evenement);
+  const v = V(), e = evenementCourant(v);
   if (!e) return;
   const o = e.options[k], f = o.effet;
   v.evenement = null;
   if (f.relation) v.relation = borne(v.relation + f.relation, 0, 100);
+  if (f.aff) for (const n in f.aff) changerAff(v, n, f.aff[n]);
   if (f.moral) v.moral = borne(v.moral + f.moral, 0, 100);
   if (f.fatigue) v.fatigue = borne(v.fatigue + f.fatigue, 0, 100);
   if (f.minutes) J.minutes += f.minutes;
@@ -466,6 +471,7 @@ function majVie(dtMin, dtReel) {
   v.fatigue = borne(v.fatigue + dtMin * 0.012, 0, 100);
   if (v.activite) { v.activite.reste -= dtMin; if (v.activite.reste <= 0) finirActivite(); }
   else if (!v.evenement && hasard() < dtReel * 0.012) lancerEvenement();
+  if (hasard() < dtReel * 0.01) { const c = choix(COLLEGUES.filter((x) => trait(x.nom).lignes.length)); dire(c.grade + ' ' + c.nom, choix(trait(c.nom).lignes), 'chef'); }
 }
 function jaugeHTML(nom, val, inverse) {
   const bon = inverse ? 100 - val : val;
@@ -488,6 +494,7 @@ function afficherBilan() {
   v.fatigue = borne(v.fatigue + entier(8, 15), 0, 100);
   v.moral = borne(v.moral + (r.note >= 14 ? 5 : r.note < 10 ? -6 : 0), 0, 100);
   v.relation = borne(v.relation + (r.note >= 15 ? 3 : r.note < 10 ? -3 : 0), 0, 100);
+  apresIntervention(v, m.equipage, r.note);
   if (m.sc.joueur === 'VSAV') v.verifie.VSAV = false;
   if (m.sc.joueur === 'FPT') v.verifie.FPT = false;
   c.xp += gain; c.interventions++;
@@ -578,7 +585,7 @@ function panneauHTML() {
       const g = gradeActuel(c.xp), v = V();
       const joue = J.engins.filter((e) => e.caserne.id === 'joue');
       const hist = c.historique.slice(0, 5).map((h) => ligne(`${echapper(h.quand)} · ${echapper(h.motif)}`, String(h.note).replace('.', ',') + '/20')).join('');
-      const ev = v.evenement && EVENEMENTS.find((e) => e.id === v.evenement);
+      const ev = evenementCourant(v);
       const act = v.activite && ACTIVITES.find((a) => a.id === v.activite.id);
       const comp = (n) => '●'.repeat(v.competences[n] || 0) + '○'.repeat(3 - (v.competences[n] || 0));
       return `<div><span class="sous">Centre de secours de Joué-lès-Tours · ${echapper(GRADES[g].nom)}</span><h2>Vie de caserne</h2></div>
@@ -589,6 +596,7 @@ function panneauHTML() {
         <div class="bloc"><h3>Votre tenue : ${echapper(TENUES[v.tenue].nom)}</h3><div class="deux">${Object.keys(TENUES).filter((t) => t !== v.tenue).map((t) => `<button class="btn" data-action="tenue:${t}" ${v.activite ? 'disabled' : ''}>Mettre la ${echapper(TENUES[t].nom.toLowerCase())}</button>`).join('')}</div>
           <p class="sous" style="margin:8px 0 0">À l’alerte, il faudra enfiler ce qui manque : plus vous êtes loin de la tenue d’intervention, plus le départ est long.</p></div>
         ${posteHTML(v, c.xp)}
+        ${equipeHTML(v)}
         <div><h3 class="cat-actions" style="margin:0 0 6px">Activités</h3><div class="groupe-actions">${ACTIVITES.map((a) => {
           const dispo = activiteDisponible(a, J.minutes);
           const fait = (a.id === 'inventaire_vsav' && v.verifie.VSAV) || (a.id === 'inventaire_fpt' && v.verifie.FPT);
@@ -701,6 +709,8 @@ $('#panneau').addEventListener('click', (ev) => {
   if (a === 'alerte') { J.prochaineAlerte = Math.min(J.prochaineAlerte, 1.5); J.minutes += entier(10, 50); }
   else if (a === 'partir') partir();
   else if (a.startsWith('cas:')) commencerActivite(a.slice(4));
+  else if (a === 'equipe') { ev.preventDefault(); J.equipeOuverte = !J.equipeOuverte; }
+  else if (a.startsWith('parler:')) { const v = V(), nom = a.slice(7), col = COLLEGUES.find((x) => x.nom === nom); if (col && !v.activite && !v.evenement) { const t = parlerA(v, nom, J.jour * 1440 + J.minutes); if (t) { J.minutes += 10; dire('Vous', `Avec ${col.grade} ${col.nom} : ${t}`, 'bien'); sauver(); } else dire(col.grade + ' ' + col.nom, 'On a déjà discuté tout à l’heure, je suis occupé là.', 'chef'); } }
   else if (a.startsWith('poste:')) { const v = V(), q = POSTES.find((x) => x.id === a.slice(6)); if (q) { v.poste = q.id; dire('Adc Garnier, chef de garde', `C’est noté : tu es ${q.nom.toLowerCase()}${enDoublure(q, J.carriere.xp) ? ', en doublure. Je t’aurai à l’œil' : ''}.`, 'chef'); sauver(); } }
   else if (a.startsWith('iti:') && J.mission) J.mission.choixIti = +a.slice(4);
   else if (a.startsWith('cond:') && J.mission) repondreConduite(J.mission, +a.slice(5));
