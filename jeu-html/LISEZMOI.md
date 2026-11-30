@@ -27,10 +27,10 @@ Rien à installer.
   Chambray, l'A10, trois hôpitaux (Trousseau, Bretonneau, Clocheville), des rues nommées et du trafic.
 - **SDIS fictif de Touraine** : vous êtes sapeur 2e classe au centre de secours de Joué-lès-Tours
   (VSAV 1 et 2, FPT, VSR, VTU). Les renforts viennent de Tours-Centre (EPA, VLCG…), de Chambray, et le SMUR de Trousseau.
-- **37 natures d'intervention** tirées au hasard selon les proportions du référentiel, l'heure et la saison :
+- **38 natures d'intervention** tirées au hasard selon les proportions du référentiel, l'heure et la saison :
   malaises, chutes, ACR, AVC, détresse respiratoire, brûlure, accouchement inopiné, noyade, malaise au stade,
   rixe, intoxication au CO, relevage, porte fermée, clés perdues, accidents (VL contre arbre, VL sur le toit,
-  deux-roues, piéton, incarcération avec le VSR), feux (appartement, maison, cheminée, véhicule, poubelles,
+  deux-roues, piéton, incarcération avec le VSR, carambolage à plusieurs victimes), feux (appartement, maison, cheminée, véhicule, poubelles,
   végétation), frelons, ascenseur, inondation, fuite de gaz, détecteur de CO, arbre tombé, animal, pollution
   aux hydrocarbures.
 - **Une ville qui vit** : feux tricolores aux carrefours des avenues, voitures qui s'arrêtent au rouge, se suivent
@@ -41,6 +41,9 @@ Rien à installer.
   atteint). Le poste oriente les missions reçues. Conducteur : choix de l'itinéraire (bouchons signalés par
   le CODIS) et carrefours à feux rouges. Chef d'agrès : message d'ambiance au CODIS, sous l'œil du chef de garde.
   Nouveaux engins : VSAV 3 à Tours-Centre, camion-citerne feux de forêt (CCF) à Chambray.
+- **Interventions plus longues** : plusieurs victimes (carambolage, intoxication au CO d'une famille, passagers…)
+  avec bilan circulaire, triage en urgence absolue, relative ou impliqué, demandes de VSAV et de SMUR en renfort ;
+  aggravation possible pendant le transport ; transmission à l'infirmière d'accueil et désinfection du VSAV.
 - **Vie de caserne** entre les interventions : vérifier le VSAV ou le FPT (sinon panne de matériel en
   intervention), sport, manœuvres qui font progresser vos compétences, fiches de secourisme, ménage, café,
   repas et repos aux bonnes heures. Des événements vous demandent de choisir (aider un collègue, couvrir une

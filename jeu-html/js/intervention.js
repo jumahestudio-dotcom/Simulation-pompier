@@ -151,6 +151,7 @@ class InterventionSecours extends Intervention {
     this.porteFermee = !!this.m.sc.porte;
     this.premierContact = false; this.securiteAvant = true;
     this.co = !!this.m.sc.co;
+    this.afflux = creerAfflux(this.m.sc);
     if (this.m.sc.smur) { this.smurDemande = true; this.monde.engager('SMUR'); }
     const ch = this.nomCol(this.chef);
     if (this.avp) this.dire(ch, 'On met en sécurité d’abord : balisage, calage, protection. Ensuite la victime.', 'chef');
@@ -158,7 +159,7 @@ class InterventionSecours extends Intervention {
     else if (this.v.problemes.includes('acr')) this.dire(ch, 'On y va ! Bilan d’urgence tout de suite, prépare le DSA !', 'chef');
     else this.dire(ch, 'Je m’occupe du témoin. Toi, tu fais le bilan avec moi.', 'chef');
   }
-  definition(id) { const a = ACTIONS_SECOURS[id]; if (!a) return null; if (id === 'brancard' && this.avp) return { ...a, label: 'Extraire sur plan dur et installer dans le VSAV' }; return a; }
+  definition(id) { const a = ACTIONS_SECOURS[id]; if (!a) return this.afflux ? definitionAfflux(this, id) : null; if (id === 'brancard' && this.avp) return { ...a, label: 'Extraire sur plan dur et installer dans le VSAV' }; return a; }
   listeIds() {
     const l = [];
     if (this.avp) l.push('balisage', 'protection', 'calage', 'batterie');
@@ -170,6 +171,7 @@ class InterventionSecours extends Intervention {
     if (this.v.problemes.includes('accouchement') || this.fait.has('accouchement')) l.push('accouchement');
     if (this.m.sc.relevage) l.push('relever');
     if (this.m.sc.incarceree) l.push('desincarceration');
+    l.push(...idsAfflux(this));
     l.push('transmission');
     if (this.decision === 'lsp') l.push('lsp');
     else { l.push('brancard'); if (!this.avp) l.push('transport'); }
@@ -195,6 +197,7 @@ class InterventionSecours extends Intervention {
   }
   refus(id) {
     const f = this.fait;
+    if (this.afflux && (ACTIONS_AFFLUX[id] || /^(ua|ur|imp)_/.test(id))) return refusAfflux(this, id);
     if (this.porteFermee && ![...['frapper', 'ouverture', 'securite', 'balisage']].includes(id)) return 'La porte est fermée, on n’a pas encore accès à la victime.';
     if (id === 'ouverture' && !f.has('frapper')) return 'Avant de casser quoi que ce soit, on frappe et on écoute.';
     if (id === 'ouverture' && !this.monde.surPlace('FPT')) return 'Attends l’équipe du FPT pour l’ouverture de porte.';
@@ -266,6 +269,7 @@ class InterventionSecours extends Intervention {
   }
   effet(id, par) {
     const v = this.v, ch = this.nomCol(this.chef);
+    if (this.afflux && effetAfflux(this, id)) return;
     switch (id) {
       case 'securite':
         if (this.co) this.dire(ch, 'Le détecteur CO affiche 280 ppm ! Tout le monde dehors !', 'alerte');
@@ -327,6 +331,7 @@ class InterventionSecours extends Intervention {
   }
   evoluer(dt) {
     const v = this.v, f = this.fait, ch = this.nomCol(this.chef);
+    evoluerAfflux(this, dt);
     // L'IA des collègues
     if (!f.has('questionner') && this.t > 110 && !this.porteFermee) this.faitParCollegue('questionner', this.chef, this.s.temoin.nom + ' m’explique : ' + this.s.temoin.phrase.replace(/[«»]/g, '').trim());
     if (this.avp && !f.has('balisage') && this.t > 70) {
@@ -394,6 +399,15 @@ class InterventionSecours extends Intervention {
     if (this.porteFermee) return f.has('frapper') ? 'Ouvre la porte avec le FPT.' : 'Frappe et écoute à la porte.';
     if (this.co && !f.has('evacuer')) return 'Sors la victime à l’air libre, il y a du CO.';
     if (!f.has('bilan_urgence')) return 'Le bilan d’urgence vitale : conscience, respiration, pouls, hémorragie.';
+    if (this.afflux) {
+      const A = this.afflux;
+      if (!A.vus) return 'Il y a d’autres victimes : fais le tour de tout le monde (bilan circulaire).';
+      const nt = A.victimes.find((x) => !x.classe);
+      if (nt) return `Trie ${nt.qui.toLowerCase()} : urgence absolue, relative, ou simple impliqué ?`;
+      const besoin = A.victimes.filter((x) => x.classe && x.classe !== 'imp').length;
+      if (A.demandesVSAV < besoin) return 'Demande des VSAV en renfort, un par victime à transporter.';
+      if (A.victimes.some((x) => x.classe === 'UA') && !A.demandesSMUR) return 'Une urgence absolue : demande un SMUR.';
+    }
     for (const p of v.problemes) {
       if (!this.traite(p) && PROBLEMES[p].soins.length) {
         const s = PROBLEMES[p].soins.find((x) => !f.has(x));
@@ -431,6 +445,7 @@ class InterventionSecours extends Intervention {
         if (!f.has(id)) this.remarque(p, 'Oubli : ' + ACTIONS_SECOURS[id].label.toLowerCase());
       }
     }
+    bilanAfflux(this);
     if (this.t > 1800) this.remarque(-4, 'Intervention longue sur place (' + Math.round(this.t / 60) + ' min)');
   }
 }

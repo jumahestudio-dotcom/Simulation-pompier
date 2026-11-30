@@ -162,12 +162,20 @@ const MONDE = {
     dire('CODIS', `Engagement du ${nomEngin(e)} en renfort.`, 'radio');
     partirSurIntervention(e, 0);
   },
+  nomEngin: (e) => nomEngin(e),
+  vsavRenfort() { const m = J.mission; return m.engins.filter((x) => x.type === 'VSAV' && x !== m.moi && x !== m.vsavPrincipal && x.statut === 'sur les lieux'); },
+  evacuerAvec(e, hopital) {
+    if (J.phase !== 'surplace' || e.statut !== 'sur les lieux') return;
+    e.statut = 'transport'; J.persos = J.persos.filter((p) => p.engin !== e);
+    envoyer(e, J.mission.lieu, ancreHopital(hopital || 'trousseau'), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => { if (x.statut === 'à l’hôpital') rentrer(x); }, 4000); });
+  },
   evacuationParVSAV(hopital) {
-    const e = J.mission.engins.find((x) => x.type === 'VSAV' && x !== J.mission.moi && x.statut === 'sur les lieux');
+    const p = J.mission.vsavPrincipal;
+    const e = p && p.statut === 'sur les lieux' ? p : J.mission.engins.find((x) => x.type === 'VSAV' && x !== J.mission.moi && x.statut === 'sur les lieux');
     if (!e) return;
     e.statut = 'transport';
     J.persos = J.persos.filter((p) => p.role !== 'victime' && p.engin !== e);
-    envoyer(e, J.mission.lieu, ancreHopital(hopital || 'trousseau'), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => rentrer(x), 4000); });
+    envoyer(e, J.mission.lieu, ancreHopital(hopital || 'trousseau'), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => { if (x.statut === 'à l’hôpital') rentrer(x); }, 4000); });
   },
   victimeAuVSAV() {
     const e = J.mission.engins.find((x) => x.type === 'VSAV' && x.statut === 'sur les lieux');
@@ -178,7 +186,7 @@ const MONDE = {
       if (J.phase !== 'surplace' || e.statut !== 'sur les lieux') return;
       e.statut = 'transport'; J.persos = J.persos.filter((p) => p !== v && p.engin !== e);
       dire(nomEngin(e), 'Transport de la victime vers Trousseau.', 'radio');
-      envoyer(e, J.mission.lieu, ancreHopital('trousseau'), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => rentrer(x), 4000); });
+      envoyer(e, J.mission.lieu, ancreHopital('trousseau'), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => { if (x.statut === 'à l’hôpital') rentrer(x); }, 4000); });
     }, 9000);
   },
 };
@@ -214,7 +222,7 @@ function nouvelleMission() {
     }
   }
   const equipage = equipagePour(EQUIPAGES[moi.label] || EQUIPAGES.FPT, poste);
-  J.mission = { sc, donnees, lieu, engins, moi, equipage, poste, debut: J.minutes, alerteReel: J.tReel };
+  J.mission = { sc, donnees, lieu, engins, moi, equipage, poste, debut: J.minutes, alerteReel: J.tReel, vsavPrincipal: engins.find((e) => e.type === 'VSAV' && e !== moi) };
   if (poste.fonction === 'conducteur') preparerItineraires(J.mission, ancreCaserne(moi.caserne), lieu);
   const v = V();
   J.mission.panneO2 = sc.joueur === 'VSAV' && !v.verifie.VSAV && hasard() < 0.35;
@@ -353,13 +361,14 @@ function finSurPlace() {
     const h = HOPITAUX[s.hopital];
     dire(nomEngin(m.moi), `CODIS, ${nomEngin(m.moi)}, transport vers ${h.nom}${s.smur ? ', médicalisé par le SMUR' : ''}.`, 'radio');
     if (s.smur) SON.demarrerSirene();
+    preparerTransport(m);
     const smur = m.engins.find((e) => e.type === 'SMUR' && e.statut === 'sur les lieux');
-    if (smur) { smur.statut = 'transport'; J.persos = J.persos.filter((p) => p.engin !== smur); envoyer(smur, m.lieu, ancreHopital(s.hopital), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => rentrer(x), 3000); }); }
+    if (smur) { smur.statut = 'transport'; J.persos = J.persos.filter((p) => p.engin !== smur); envoyer(smur, m.lieu, ancreHopital(s.hopital), true, (x) => { x.statut = 'à l’hôpital'; setTimeout(() => { if (x.statut === 'à l’hôpital') rentrer(x); }, 3000); }); }
     envoyer(m.moi, m.lieu, ancreHopital(s.hopital), !!s.smur, () => {
       SON.arreterSirene();
-      J.phase = 'hopital'; J.minuteur = 3;
+      J.phase = 'hopital'; J.minuteur = 3; ouvrirHopital(m);
       m.moi.statut = 'à l’hôpital';
-      dire(nomEngin(m.moi), `Arrivé à ${h.nom}. Transmission à l’infirmière d’accueil, on désinfecte le VSAV.`, 'radio');
+      dire(nomEngin(m.moi), `Arrivé à ${h.nom}.`, 'radio');
     });
   } else commencerRetour();
   // Les autres engins rentrent
@@ -471,6 +480,7 @@ function afficherBilan() {
   J.phase = 'bilan';
   J.persos = [];
   const r = m.resultat;
+  r.note = Math.round(borne(r.remarques.reduce((s, x) => s + x.p, 100), 0, 100) / 5 * 2) / 2;
   const c = J.carriere;
   const avant = gradeActuel(c.xp);
   const gain = Math.round((10 + r.note * 10 * (XP_CATEGORIE[m.sc.cat] || 1)) * bonusXP(m.poste, c.xp));
@@ -602,7 +612,7 @@ function panneauHTML() {
       return `<div><span class="sous">Habillage</span><h2>On s’équipe, on monte</h2></div>${ticketHTML(m)}<div class="progression"><div id="prog"></div></div>`;
     case 'transit': case 'transport': case 'retour': case 'hopital': {
       const titres = { transit: 'En route', transport: 'Transport vers l’hôpital', retour: 'Retour au centre', hopital: 'À l’hôpital' };
-      return `${J.phase === 'transit' ? conduiteHTML(m) : ''}<div><span class="sous">${echapper(nomEngin(m.moi))} · ${J.phase === 'transit' ? 'deux-tons' : J.phase === 'transport' ? 'victime à bord' : 'disponible'}</span><h2>${titres[J.phase]}</h2></div>
+      return `${J.phase === 'transit' ? conduiteHTML(m) : transportHTML(m)}<div><span class="sous">${echapper(nomEngin(m.moi))} · ${J.phase === 'transit' ? 'deux-tons' : J.phase === 'transport' ? 'victime à bord' : 'disponible'}</span><h2>${titres[J.phase]}</h2></div>
         ${J.phase === 'transit' ? ticketHTML(m) : `<div class="bloc"><h3>Intervention terminée</h3>${ligne('Motif', echapper(m.donnees.motif))}${ligne('Lieu', echapper(m.lieu.commune))}</div>`}
         <div class="bloc"><h3>Engins engagés</h3>${enginsHTML(m.engins)}</div>
         <div class="bloc">${ligne('Distance restante', '<span id="reste">–</span>')}</div>
@@ -636,7 +646,7 @@ function panneauSurPlace() {
       ${ligne('Antécédents', vu.circ ? echapper(v.antecedents) : 'à demander', !vu.circ)}
       ${vu.const ? ligne('Pouls · Tension', `${v.constantes.fc}/min · ${v.constantes.ta}`) + ligne('SpO2 · Fréq. resp.', `${v.constantes.spo2} % · ${v.constantes.fr}/min`) + ligne('Glycémie · Temp.', `${v.constantes.glyc} g/L · ${v.constantes.temp} °C`) : ligne('Constantes', 'à prendre', true)}
       ${i.decision ? ligne('Avis du médecin', (i.decision === 'lsp' ? 'Laisser sur place' : i.decision === 'smur' ? 'SMUR, puis transport médicalisé' : 'Transport ' + HOPITAUX[i.s.regulation.hopital].nom.replace('CHRU ', ''))) : ''}
-    </div>`;
+    </div>` + affluxHTML(i);
   } else if (i instanceof InterventionFeu) {
     h += `<div class="bloc"><h3>Le feu</h3>${i.pieces.map((p, k) => `<div class="ligne"><span>${echapper(p.nom)}</span><div class="jauge"><div id="feu-${k}"></div></div></div>`).join('')}
       ${ligne('Lance', i.ldv ? 'établie' : 'pas encore')}${ligne('Eau', i.alim ? 'poteau d’incendie' : '<span id="eau">3000</span> L dans la tonne')}
@@ -657,7 +667,7 @@ function panneauSurPlace() {
       h += `<button class="btn ${a.fait ? 'fait' : ''}" data-action="act:${a.id}" ${a.fait || i.encours ? 'disabled' : ''}>${echapper(a.label)}${par ? `<small>${echapper(par)}</small>` : ''}</button>`;
     }
   }
-  h += `</div><button class="btn-second" data-action="conseil">Demander conseil au chef (−2 points)</button>`;
+  h += `</div><button class="btn-second" data-action="conseil">Demander conseil ${i.coutConseil ? 'au chef de garde (−3 points)' : 'au chef (−2 points)'}</button>`;
   return h;
 }
 
@@ -695,6 +705,8 @@ $('#panneau').addEventListener('click', (ev) => {
   else if (a.startsWith('iti:') && J.mission) J.mission.choixIti = +a.slice(4);
   else if (a.startsWith('cond:') && J.mission) repondreConduite(J.mission, +a.slice(5));
   else if (a.startsWith('amb:') && J.mission) repondreAmbiance(J.mission, +a.slice(4));
+  else if (a.startsWith('trp:') && J.mission) repondreTransport(J.mission, +a.slice(4));
+  else if (a.startsWith('hop:') && J.mission) repondreHopital(J.mission, +a.slice(4));
   else if (a.startsWith('tenue:')) changerTenue(a.slice(6));
   else if (a.startsWith('ev:')) repondreEvenement(+a.slice(3));
   else if (a.startsWith('ch:') && J.inter) J.inter.repondreChoix(+a.slice(3));
@@ -799,7 +811,8 @@ function boucle(maintenant) {
   dernier = maintenant;
   J.tReel += dtReel;
   const echelle = (ECHELLE[J.phase] || 10) * (['transit', 'surplace', 'transport', 'retour'].includes(J.phase) ? J.multi : 1);
-  const dt = dtReel * echelle * (J.phase === 'transit' && J.mission && J.mission.conduite && J.mission.conduite.ouvert ? 0.08 : 1);
+  const ralenti = J.mission && ((J.phase === 'transit' && J.mission.conduite && J.mission.conduite.ouvert) || (J.phase === 'transport' && J.mission.evtTransport && J.mission.evtTransport.ouvert));
+  const dt = dtReel * echelle * (ralenti ? 0.08 : 1);
   if (J.phase !== 'titre' && J.phase !== 'bilan') J.minutes += dt / 60;
   if (J.minutes >= 1440) { J.minutes -= 1440; J.jour++; }
 
@@ -809,7 +822,8 @@ function boucle(maintenant) {
     if (J.prochaineAlerte <= 0) nouvelleMission();
   }
   if (J.phase === 'habillage') { J.minuteur -= dtReel; if (J.minuteur <= 0) demarrerTransit(); }
-  if (J.phase === 'hopital') { J.minuteur -= dtReel; if (J.minuteur <= 0) commencerRetour(); }
+  if (J.phase === 'transport') majTransport(J.mission);
+  if (J.phase === 'hopital' && !(J.mission.hopitalEtape && J.mission.hopitalEtape.ouvert)) { J.minuteur -= dtReel; if (J.minuteur <= 0) commencerRetour(); }
   if (J.phase === 'transit' && J.mission.poste.fonction === 'conducteur') surveillerCarrefours(J.mission);
   if (J.phase === 'surplace' && J.inter && !(J.mission.ambiance && J.mission.ambiance.ouvert)) { J.inter.maj(dt); if (J.inter.termine) finSurPlace(); }
 

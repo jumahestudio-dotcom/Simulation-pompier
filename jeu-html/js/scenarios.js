@@ -314,6 +314,25 @@ const SCENARIOS = [
     },
   },
   {
+    id: 'carambolage', cat: 'avp', poids: 2, nuit: 1.3, hiver: 1.5, moteur: 'sap', mode: 'avp', lieu: 'route', secteur: 'tout', depart: { FPT: 1, VSAV: 1 }, joueur: 'FPT',
+    creer() {
+      const v = personne(choix(['H', 'F']), entier(25, 65));
+      return {
+        motif: 'Accident : trois véhicules', variante: 'plusieurs victimes',
+        rens: `Carambolage de trois voitures, plusieurs blessés selon les appelants. Nombre exact de victimes inconnu.`,
+        arrivee: `Trois voitures encastrées les unes dans les autres. ${homFem(v, 'Le conducteur', 'La conductrice')} de la première est encore au volant et se plaint du dos. D’autres personnes sont autour des véhicules.`,
+        temoin: { nom: 'Un témoin', phrase: '« La première a freiné d’un coup, les deux autres n’ont pas pu s’arrêter. »' },
+        victime: {
+          ...v, problemes: ['rachis', 'douleur'],
+          conscience: 'Consciente, angoissée', ventilation: 'Normale', circulation: 'Pouls rapide', hemorragie: 'Aucune',
+          constantes: { fc: 104, ta: '13/8', spo2: 97, fr: 20, glyc: '1,05', temp: '36,6' },
+          circonstances: 'Choc arrière à 50 km/h, ceinture portée.', antecedents: 'Aucun',
+        },
+        regulation: { decision: 'transport', hopital: 'trousseau', exige: ['maintien_tete'], texte: 'Pour votre victime : transport vers Trousseau sous immobilisation. Faites-moi remonter le triage des autres victimes.' },
+      };
+    },
+  },
+  {
     id: 'pieton', cat: 'avp', poids: 3, moteur: 'sap', mode: 'avp', lieu: 'voie', secteur: 'tout', depart: { FPT: 1, VSAV: 1 }, joueur: 'FPT',
     creer() {
       const v = personne(choix(['H', 'F']), entier(65, 85));
